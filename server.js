@@ -1,0 +1,31 @@
+// سيرفر الإنتاج: بيقدم فولدر dist ومسار /api/ai
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join, normalize, extname, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { handleAI, loadEnv } from './server/ai.js';
+
+loadEnv();
+const root = fileURLToPath(new URL('./dist', import.meta.url));
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8' };
+const port = process.env.PORT || 3000;
+
+createServer(async (req, res) => {
+  const path = req.url.split('?')[0];
+  if (path === '/api/ai') return handleAI(req, res);
+  let file = join(root, normalize(path));
+  if (!file.startsWith(root + sep) || !extname(file)) file = join(root, 'index.html');
+  try {
+    const data = await readFile(file);
+    const ext = extname(file);
+    res.writeHead(200, {
+      'content-type': types[ext] || 'application/octet-stream',
+      'cache-control': ext === '.html' || ext === '.webmanifest' || ext === '.js' ? 'no-cache' : 'public, max-age=31536000, immutable',
+      'x-content-type-options': 'nosniff'
+    });
+    res.end(data);
+  } catch {
+    res.writeHead(404);
+    res.end('Not found');
+  }
+}).listen(port, () => console.log(`CareMate on http://localhost:${port}`));

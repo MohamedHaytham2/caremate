@@ -1,0 +1,618 @@
+import { tr, LANG, switchLang } from './i18n.js';
+import { Mail as MailIcon, Linkedin as LinkedinIcon, Facebook as FacebookIcon, Instagram as InstagramIcon } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import {
+  Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
+  Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
+} from 'lucide-react';
+import { TEAL, Field, Top } from './ui.jsx';
+import { getTheme, setTheme } from './theme.js';
+import History, { byDate } from './History.jsx';
+import Assistant from './Assistant.jsx';
+
+function useLocal(key, initial) {
+  const [v, setV] = useState(() => {
+    try {
+      const s = localStorage.getItem('caremate2:' + key);
+      return s ? JSON.parse(s) : initial;
+    } catch { return initial; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('caremate2:' + key, JSON.stringify(v)); } catch {}
+  }, [key, v]);
+  return [v, setV];
+}
+
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => ymd(new Date());
+const fmt12 = (t) => {
+  const [h, m] = t.split(':').map(Number);
+  return `${String(((h + 11) % 12) + 1).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h >= 12 ? tr('PM', 'م') : tr('AM', 'ص')}`;
+};
+
+const Logo = ({ size = 64 }) => (
+  <div style={{ width: size, height: size }} className="rounded-2xl bg-gradient-to-br from-teal-400 to-blue-800 flex items-center justify-center">
+    <ShieldPlus className="text-white" style={{ width: size * 0.6, height: size * 0.6 }} />
+  </div>
+);
+
+function Chart({ data, color = '#0d9488', min, max }) {
+  if (data.length < 2) return <p className="text-sm text-slate-400 py-8 text-center">{tr("Add two readings to see a trend.")}</p>;
+  const W = 300, H = 110;
+  const lo = min ?? Math.min(...data) - 10, hi = max ?? Math.max(...data) + 10;
+  const pts = data.map((v, i) => [(i / (data.length - 1)) * W, H - ((v - lo) / (hi - lo)) * H]);
+  const line = pts.map((p) => p.join(',')).join(' ');
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-28" preserveAspectRatio="none">
+      <polygon points={`0,${H} ${line} ${W},${H}`} fill={color} opacity="0.12" />
+      <polyline points={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
+      {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3.5" fill={color} />)}
+    </svg>
+  );
+}
+
+export default function App() {
+  const [user, setUser] = useLocal('user', null);
+  const [screen, setScreen] = useState(user ? 'home' : 'splash');
+  const [meds, setMeds] = useLocal('meds', []);
+  const [bp, setBp] = useLocal('bp', []);
+  const [sugar, setSugar] = useLocal('sugar', []);
+  const [appts, setAppts] = useLocal('appts', []);
+  const [contacts, setContacts] = useLocal('contacts', []);
+  const [toast, setToast] = useState('');
+  const [auth, setAuth] = useState({ name: '', email: '', password: '', confirm: '' });
+  const [tab, setTab] = useState('Upcoming');
+  const [medTab, setMedTab] = useState('All');
+  const [date, setDate] = useState(today());
+  const [form, setForm] = useState({});
+  const [profile, setProfile] = useLocal('profile', {});
+  const [page, setPage] = useState('');
+  const [rx, setRx] = useLocal('rx', []);
+  const [chat, setChat] = useLocal('chat', []);
+  const [ask, setAsk] = useState('');
+  const [question, setQuestion] = useState('');
+
+  // إشعارات الأدوية: بتشتغل طول ما التطبيق مفتوح
+  const [perm, setPerm] = useState(() => (window.Notification ? Notification.permission : 'unsupported'));
+  useEffect(() => {
+    if (perm !== 'granted') return;
+    const check = async () => {
+      const now = new Date(), day = today(), mins = now.getHours() * 60 + now.getMinutes();
+      let sent = {};
+      try { sent = JSON.parse(localStorage.getItem('caremate2:notified')) || {}; } catch {}
+      for (const m of meds) {
+        const [h, min] = String(m.time).split(':').map(Number);
+        const late = mins - (h * 60 + min);
+        const key = `${m.id}@${m.time}`;
+        if (m.freq === 'As needed' || (m.freq === 'Weekly' && new Date(m.id).getDay() !== now.getDay())) continue;
+        if (!(late >= 0 && late <= 30) || m.done[day] || sent[key] === day) continue;
+        sent[key] = day;
+        try { localStorage.setItem('caremate2:notified', JSON.stringify(sent)); } catch {}
+        const title = tr('Medicine time', 'ميعاد الدوا');
+        const options = { body: `${m.name} - ${m.dosage}`, icon: '/icons/icon-192.png', tag: key };
+        try {
+          const reg = await navigator.serviceWorker?.getRegistration();
+          if (reg) await reg.showNotification(title, options); else new Notification(title, options);
+        } catch {}
+      }
+    };
+    check();
+    const timer = setInterval(check, 30000);
+    return () => clearInterval(timer);
+  }, [meds, perm]);
+  const enableNotifications = async () => setPerm(await Notification.requestPermission());
+  const calendarLink = (m) => {
+    const start = `${today().replaceAll('-', '')}T${m.time.replace(':', '')}00`;
+    const q = new URLSearchParams({ action: 'TEMPLATE', text: `${tr('Medicine time', 'ميعاد الدوا')}: ${m.name}`, details: m.dosage, dates: `${start}/${start}`, recur: `RRULE:FREQ=${m.freq === 'Weekly' ? 'WEEKLY' : 'DAILY'}` });
+    return `https://calendar.google.com/calendar/render?${q}`;
+  };
+
+  const backup = () => {
+    const data = Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('caremate2:') && k !== 'caremate2:notified').map((k) => [k, localStorage.getItem(k)]));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.download = `caremate-backup-${today()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const restore = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const lists = ['chat', 'meds', 'bp', 'sugar', 'appts', 'contacts', 'rx'];
+      const entries = Object.entries(JSON.parse(await file.text()));
+      const valid = entries.length && entries.every(([k, v]) => {
+        if (!k.startsWith('caremate2:')) return false;
+        const name = k.slice(10);
+        if (name === 'lang' || name === 'theme') return true;
+        const value = JSON.parse(v);
+        return !lists.includes(name) || Array.isArray(value);
+      });
+      if (!valid) throw new Error();
+      if (!window.confirm(tr('Replace the data on this device with the backup?', 'تستبدل بيانات الجهاز ده بالنسخة الاحتياطية؟'))) return;
+      entries.forEach(([k, v]) => localStorage.setItem(k, v));
+      window.location.reload();
+    } catch { say(tr('This is not a valid backup file.', 'ده مش ملف نسخة احتياطية سليم.')); }
+  };
+
+  const [theme, setThemeState] = useState(getTheme);
+  const chooseTheme = (t) => { setTheme(t); setThemeState(t); };
+
+  const say = (m) => { setToast(tr(m)); setTimeout(() => setToast(''), 2200); };
+  const go = (s) => { setForm({}); setScreen(s); };
+  const isDone = (m, d = today()) => !!m.done[d];
+  const toggle = (id, d) => setMeds(meds.map((m) => m.id === id ? { ...m, done: { ...m.done, [d]: !m.done[d] } } : m));
+  const sorted = [...meds].sort((a, b) => a.time.localeCompare(b.time));
+
+  const signIn = (e, signup) => {
+    e.preventDefault();
+    if (!auth.email || !auth.password) return say('Enter your email and password.');
+    if (signup && (!auth.name || auth.password !== auth.confirm)) return say(!auth.name ? 'Enter your name.' : 'Passwords do not match.');
+    setUser({ name: signup ? auth.name : (user?.name || auth.email.split('@')[0]), email: auth.email });
+    setAuth({ name: '', email: '', password: '', confirm: '' });
+    go('home');
+  };
+
+  // اللي بيتبعت للذكاء الاصطناعي: من غير الاسم أو الإيميل أو التليفون أو الصور
+  const record = {
+    today: today(),
+    now: new Date().toString(),
+    appLanguage: tr('English', 'Egyptian Arabic'),
+    history: Object.fromEntries(['blood', 'conditions', 'allergies', 'surgeries', 'family', 'notes'].map((k) => [k, profile[k] || ''])),
+    medications: meds.map(({ name, dosage, note, freq, time }) => ({ name, dosage, note, freq, time })),
+    goals: { systolic: profile.bpGoal || '', sugar: profile.sugarGoal || '' },
+    appointments: appts.filter((a) => a.date >= today()).map(({ doctor, spec, date, time, place }) => ({ doctor, spec, date, time, place })),
+    prescriptions: byDate(rx).slice(0, 10).map(({ date, doctor, diagnosis, text, found }) => ({ date, doctor, diagnosis, text, medicines: found?.map((m) => `${m.name} ${m.dosage} ${m.instructions}`) })),
+    systolicReadings: bp,
+    sugarReadings: sugar,
+  };
+  const addFromRx = (found) => setMeds((cur) => [...cur, ...found.map((m, i) => ({ id: Date.now() + i, name: m.name.trim(), dosage: m.dosage || '1 Tablet', note: m.instructions || '', freq: 'Daily', time: m.time, done: {} }))]);
+
+  const nav = [['home', Home, 'Home'], ['meds', Pill, 'Medications'], ['metrics', FileText, 'Reports'], ['profile', User, 'Profile']];
+  const showNav = ['home', 'meds', 'metrics', 'profile'].includes(screen);
+
+  let body = null;
+
+  if (screen === 'splash') body = (
+    <div className="min-h-screen flex flex-col items-center justify-center px-8 text-center bg-gradient-to-b from-teal-50 to-white">
+      <button onClick={switchLang} className="absolute top-4 end-4 rounded-full bg-white px-4 py-1.5 text-sm shadow-sm">{tr('العربية', 'English')}</button>
+      <Logo size={120} />
+      <h1 className="mt-6 text-4xl font-bold"><span className="text-blue-900">Care</span><span className="text-teal-500">Mate</span></h1>
+      <p className="text-slate-500 mt-1">{tr("Your Health Companion")}</p>
+      <p className="mt-12 text-2xl font-semibold text-slate-800">{tr("Your Health,")}<br /><span className="text-teal-600">{tr("Our Priority")}</span></p>
+      <p className="mt-2 text-slate-500 text-sm">{tr("Care for yourself and your loved ones with ease.")}</p>
+      <button onClick={() => go('login')} className={`mt-10 w-full max-w-xs rounded-xl py-3 font-semibold ${TEAL}`}>{tr("Get Started")}</button>
+    </div>
+  );
+
+  if (screen === 'login' || screen === 'signup') {
+    const su = screen === 'signup';
+    body = (
+      <div className="min-h-screen px-6 md:px-32 lg:px-60 pt-10 bg-gradient-to-b from-teal-50 to-white">
+        {su && <button onClick={() => go('login')} aria-label="Back"><ChevronLeft /></button>}
+        {!su && <div className="flex flex-col items-center mb-6"><Logo /><h1 className="mt-3 text-3xl font-bold"><span className="text-blue-900">Care</span><span className="text-teal-500">Mate</span></h1></div>}
+        <h2 className="text-2xl font-semibold text-slate-800 mb-1">{tr(su ? 'Create Account' : 'Welcome back')}</h2>
+        <p className="text-slate-500 text-sm mb-5">{tr(su ? "Let's create your account" : 'Please log in to your account')}</p>
+        <form onSubmit={(e) => signIn(e, su)} className="space-y-3">
+          {su && <Field label="Full name" value={auth.name} onChange={(e) => setAuth({ ...auth, name: e.target.value })} />}
+          <Field label="Email" type="email" value={auth.email} onChange={(e) => setAuth({ ...auth, email: e.target.value })} />
+          <Field label="Password" type="password" value={auth.password} onChange={(e) => setAuth({ ...auth, password: e.target.value })} />
+          {su && <Field label="Confirm password" type="password" value={auth.confirm} onChange={(e) => setAuth({ ...auth, confirm: e.target.value })} />}
+          {su && <label className="flex gap-2 text-sm text-slate-600"><input type="checkbox" required /> {tr("I agree to the Terms & Conditions and Privacy Policy")}</label>}
+          <button className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr(su ? 'Sign Up' : 'Log in')}</button>
+        </form>
+        <p className="text-center mt-6 text-sm text-slate-600">
+          {tr(su ? 'Already have an account?' : "Don't have an account?")}{' '}
+          <button onClick={() => go(su ? 'login' : 'signup')} className="text-teal-600 font-semibold">{tr(su ? 'Log in' : 'Sign up')}</button>
+        </p>
+      </div>
+    );
+  }
+
+  if (screen === 'home') {
+    const next = sorted.filter((m) => !isDone(m));
+    const doneCount = meds.length - next.length;
+    const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    body = (
+      <div className="pb-28 md:grid md:grid-cols-2 md:items-start md:content-start">
+        <div className="md:col-span-2 flex items-center justify-between px-5 pt-7">
+          <div>
+            <p className="text-sm text-slate-500">{tr(greet)}{tr(',', '،')}</p>
+            <p className="text-2xl font-bold text-slate-800">{user?.name} 👋</p>
+          </div>
+          <button onClick={() => go('reminders')} aria-label="Reminders" className="relative p-2 rounded-full bg-white shadow-sm">
+            <Bell className="w-5 h-5" />{next.length > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />}
+          </button>
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); setQuestion(ask.trim()); setAsk(''); go('assistant'); }} className="md:col-span-2 mx-5 mt-5 rounded-3xl border border-teal-100 bg-gradient-to-b from-teal-50 to-white p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-white"><Sparkles className="w-5 h-5" /></span>
+            <div>
+              <p className="font-bold text-slate-800">{tr('AI Assistant')}</p>
+              <p className="text-xs text-slate-500">{tr('How can I help you today?', 'أقدر أساعدك في إيه النهارده؟')}</p>
+            </div>
+          </div>
+          <div className="mt-4 flex items-center gap-2 rounded-full border border-slate-200 bg-white p-1.5 focus-within:border-teal-500">
+            <input aria-label="Ask the AI assistant" dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={tr('Type your question...', 'اكتب سؤالك...')} className="min-w-0 flex-1 bg-transparent px-3 text-sm text-slate-800 outline-none" />
+            <button aria-label={ask.trim() ? tr('Send', 'إرسال') : tr('Open', 'افتح')} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${TEAL}`}><Send className="w-4 h-4 rtl:-scale-x-100" /></button>
+          </div>
+          <p className="mt-3 text-center text-[11px] text-slate-400">{tr('Your question and health data are sent to an external AI service.', 'سؤالك وبياناتك الصحية بتتبعت لخدمة ذكاء اصطناعي خارجية.')}</p>
+        </form>
+        <div className="mx-5 mt-5 rounded-2xl bg-white p-4 shadow-sm">
+          <p className="font-semibold text-slate-800 mb-3">{tr("Daily Overview")}</p>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-rose-50 p-3"><p className="text-xl font-bold text-rose-500">{doneCount}/{meds.length}</p><p className="text-xs text-slate-500">{tr("Taken")}</p></div>
+            <div className="rounded-xl bg-amber-50 p-3"><p className="text-xl font-bold text-amber-600">{bp.at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Pressure")}</p></div>
+            <div className="rounded-xl bg-sky-50 p-3"><p className="text-xl font-bold text-sky-600">{sugar.at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Sugar")}</p></div>
+          </div>
+        </div>
+        <div className="mx-5 mt-5">
+          <div className="flex justify-between mb-2"><p className="font-semibold text-slate-800">{tr("Upcoming Reminders")}</p><button onClick={() => go('reminders')} className="text-sm text-teal-600">{tr("See all")}</button></div>
+          {next.length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-500">{tr(meds.length ? 'All doses taken for today.' : 'No medications yet.')}</p>}
+          {next.slice(0, 3).map((m) => (
+            <div key={m.id} className="flex items-center gap-3 rounded-xl bg-white p-3 mb-2 shadow-sm">
+              <div className="w-10 h-10 rounded-lg bg-teal-50 flex items-center justify-center"><Pill className="w-5 h-5 text-teal-600" /></div>
+              <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note}</p></div>
+              <span className="text-xs font-medium text-teal-700">{fmt12(m.time)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="md:col-span-2 mx-5 mt-4 grid grid-cols-2 md:grid-cols-3 gap-3">
+          <button onClick={() => go('history')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><ClipboardList className="text-teal-600" /> {tr("Medical History")}</button>
+          <button onClick={() => go('appts')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Calendar className="text-teal-600" /> {tr("Appointments")}</button>
+          <button onClick={() => go('sos')} className="col-span-2 md:col-span-1 rounded-xl bg-red-600 text-white p-4 shadow-sm font-semibold flex items-center justify-center gap-2"><Phone /> {tr("Emergency")}</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'meds') {
+    const list = meds.filter((m) => medTab === 'All' || (medTab === 'Active' ? !isDone(m) : isDone(m)));
+    body = (
+      <div className="pb-28">
+        <Top title="Medications" />
+        <div className="flex gap-2 px-5 mb-3">
+          {['All', 'Active', 'Completed'].map((t) => (
+            <button key={t} onClick={() => setMedTab(t)} className={`px-4 py-1.5 rounded-full text-sm ${medTab === t ? 'bg-teal-600 text-white' : 'bg-white text-slate-600'}`}>{tr(t)}</button>
+          ))}
+        </div>
+        <div className="px-5 space-y-2 md:space-y-0 md:grid md:grid-cols-2 md:gap-3">
+          {list.length === 0 && <p className="text-center text-slate-400 py-10">{tr("Nothing here yet.")}</p>}
+          {list.map((m) => (
+            <div key={m.id} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
+              <button onClick={() => toggle(m.id, today())} aria-label="Mark taken" className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${isDone(m) ? 'bg-teal-600 border-teal-600' : 'border-slate-300'}`}>{isDone(m) && <Check className="w-4 h-4 text-white" />}</button>
+              <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note || m.freq}</p></div>
+              <span className="text-xs text-slate-500">{fmt12(m.time)}</span>
+              <button onClick={() => { go('addMed'); setForm(m); }} className="text-xs font-semibold text-teal-700">{tr('Edit', 'تعديل')}</button>
+              <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setMeds(meds.filter((x) => x.id !== m.id))} aria-label="Delete" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+            </div>
+          ))}
+        </div>
+        <div className="px-5 mt-4"><button onClick={() => go('addMed')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Plus className="w-5 h-5" /> {tr("Add Medication")}</button></div>
+      </div>
+    );
+  }
+
+  if (screen === 'addMed') {
+    const f = { freq: 'Daily', time: '09:00', ...form };
+    const save = (e) => {
+      e.preventDefault();
+      if (!f.name?.trim()) return say('Enter the medication name.');
+      if (!f.time) return say('Choose a time.');
+      const med = { id: f.id || Date.now(), name: f.name, dosage: f.dosage || '1 Tablet', note: f.note || '', freq: f.freq, time: f.time, done: f.done || {} };
+      setMeds(f.id ? meds.map((m) => (m.id === f.id ? med : m)) : [...meds, med]);
+      say('Medication saved'); go('meds');
+    };
+    body = (
+      <div>
+        <Top title={f.id ? tr('Edit Medication', 'تعديل الدوا') : 'Add Medication'} onBack={() => go('meds')} />
+        <form onSubmit={save} className="px-5 md:max-w-lg md:mx-auto space-y-3">
+          <Field label="Medication name" value={f.name || ''} onChange={(e) => setForm({ ...f, name: e.target.value })} />
+          <Field label="Dosage (e.g. 500mg)" value={f.dosage || ''} onChange={(e) => setForm({ ...f, dosage: e.target.value })} />
+          <label className="block"><span className="text-sm text-slate-600">{tr("Frequency")}</span>
+            <select value={f.freq} onChange={(e) => setForm({ ...f, freq: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-3">
+              <option value="Daily">{tr('Daily')}</option><option value="Weekly">{tr('Weekly')}</option><option value="As needed">{tr('As needed')}</option>
+            </select></label>
+          <Field label="Time" type="time" value={f.time} onChange={(e) => setForm({ ...f, time: e.target.value })} />
+          <Field label="Notes (optional)" value={f.note || ''} onChange={(e) => setForm({ ...f, note: e.target.value })} />
+          <button className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr("Save")}</button>
+        </form>
+      </div>
+    );
+  }
+
+  if (screen === 'reminders') {
+    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i - 1); return d; });
+    body = (
+      <div>
+        <Top title="Reminders" onBack={() => go('home')} />
+        <div className="flex justify-between px-5 mb-4">
+          {days.map((d) => {
+            const k = ymd(d), on = k === date;
+            return (
+              <button key={k} onClick={() => setDate(k)} className={`w-11 py-2 rounded-xl text-center ${on ? 'bg-teal-600 text-white' : 'bg-white text-slate-600'}`}>
+                <p className="text-[11px]">{d.toLocaleDateString(tr('en', 'ar-EG'), { weekday: 'short' })}</p><p className="font-semibold">{d.getDate()}</p>
+              </button>
+            );
+          })}
+        </div>
+        <div className="px-5 mb-3 text-xs text-slate-500">
+          {perm === 'default' && <button onClick={enableNotifications} className={`w-full rounded-xl py-3 mb-2 text-sm font-semibold ${TEAL}`}>{tr('Turn on notifications', 'شغّل الإشعارات')}</button>}
+          {perm === 'granted' && <p>{tr('Notifications are on, while the app is open. For a reminder when it is closed, add the medicine to Google Calendar.', 'الإشعارات شغالة طول ما التطبيق مفتوح. عشان يفكرك وهو مقفول، ضيف الدوا لتقويم جوجل.')}</p>}
+          {(perm === 'denied' || perm === 'unsupported') && <p>{tr('Notifications are not available. Add the medicine to Google Calendar instead.', 'الإشعارات مش متاحة. ضيف الدوا لتقويم جوجل بدالها.')}</p>}
+        </div>
+        <div className="px-5 space-y-2">
+          {sorted.map((m) => (
+            <div key={m.id} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
+              <span className="w-16 text-sm font-semibold text-slate-700">{fmt12(m.time)}</span>
+              <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note}</p>
+                {m.freq !== 'As needed' && <a href={calendarLink(m)} target="_blank" rel="noreferrer" className="text-xs font-semibold text-teal-700">{tr('Add to Google Calendar', 'ضيفه لتقويم جوجل')}</a>}</div>
+              <button onClick={() => toggle(m.id, date)} aria-label="Mark taken" className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${isDone(m, date) ? 'bg-teal-600 border-teal-600' : 'border-slate-300'}`}>{isDone(m, date) && <Check className="w-4 h-4 text-white" />}</button>
+            </div>
+          ))}
+        </div>
+        <div className="px-5 mt-4"><button onClick={() => go('addMed')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Bell className="w-5 h-5" /> {tr("Add Reminder")}</button></div>
+      </div>
+    );
+  }
+
+  if (screen === 'metrics') {
+    const add = (e) => {
+      e.preventDefault();
+      const bad = (v, lo, hi) => v && !(Number(v) >= lo && Number(v) <= hi);
+      if (bad(form.bp, 40, 300) || bad(form.sugar, 10, 1000)) return say('Check the reading, the number looks wrong.');
+      if (form.bp) setBp([...bp, Number(form.bp)].slice(-14));
+      if (form.sugar) setSugar([...sugar, Number(form.sugar)].slice(-14));
+      if (!form.bp && !form.sugar) return say('Enter at least one reading.');
+      setForm({}); say('Reading added');
+    };
+    const Card = ({ title, icon: I, val, unit, data, color, goal }) => (
+      <div className="rounded-2xl bg-white p-4 shadow-sm">
+        <div className="flex justify-between items-center"><p className="font-semibold text-slate-800 flex items-center gap-2"><I className="w-4 h-4" style={{ color }} />{tr(title)}</p><span className="text-xs bg-teal-50 text-teal-700 rounded-full px-2 py-0.5">{tr("Latest")}</span></div>
+        <p className="text-3xl font-bold mt-1">{val}<span className="text-sm font-normal text-slate-500 ml-1">{unit}</span></p>
+        {data.length > 0 && goal > 0 && data.at(-1) > goal && <p role="alert" className="mt-2 rounded-xl bg-amber-50 p-2 text-xs text-amber-800">{tr('Above the target you set. Check with your doctor. If you feel unwell, call 123.', 'أعلى من الهدف اللي حددته. راجع الدكتور، ولو حاسس بتعب اتصل بـ 123.')}</p>}
+        <Chart data={data} color={color} />
+      </div>
+    );
+    body = (
+      <div className="pb-28">
+        <div className="hidden print:block p-6 space-y-3 text-sm text-black">
+          <h1 className="text-xl font-bold">{tr('CareMate health report', 'تقرير CareMate الصحي')} - {today()}</h1>
+          <p>{tr('Name', 'الاسم')}: {user?.name}</p>
+          {[['blood', tr('Blood type', 'فصيلة الدم')], ['conditions', tr('Chronic conditions', 'الأمراض المزمنة')], ['allergies', tr('Allergies', 'الحساسية')]].map(([k, l]) => <p key={k}>{l}: {profile[k] || '—'}</p>)}
+          <h2 className="font-bold">{tr('Medications')}</h2>
+          {sorted.map((m) => <p key={m.id}>• {m.name} - {m.dosage} - {tr(m.freq)} - {fmt12(m.time)} {m.note}</p>)}
+          <h2 className="font-bold">{tr('Readings, oldest to newest', 'القراءات من الأقدم للأحدث')}</h2>
+          <p>{tr('Systolic BP')}: {bp.join(' , ') || '—'}</p>
+          <p>{tr('Blood Sugar')}: {sugar.join(' , ') || '—'}</p>
+        </div>
+        <div className="print:hidden">
+        <Top title="Health Metrics" />
+        <div className="px-5 space-y-3">
+          <button onClick={() => window.print()} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Doctor report (PDF)', 'تقرير للدكتور (PDF)')}</button>
+          <Card title="Systolic BP" icon={Activity} val={bp.at(-1) ?? '—'} unit="mmHg" data={bp} color="#0d9488" goal={Number(profile.bpGoal)} />
+          <Card title="Blood Sugar" icon={Droplet} val={sugar.at(-1) ?? '—'} unit="mg/dL" data={sugar} color="#0284c7" goal={Number(profile.sugarGoal)} />
+          <form onSubmit={add} className="rounded-2xl bg-white p-4 shadow-sm space-y-3">
+            <p className="font-semibold text-slate-800">{tr("Add Reading")}</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Systolic (mmHg)" type="number" value={form.bp || ''} onChange={(e) => setForm({ ...form, bp: e.target.value })} />
+              <Field label="Sugar (mg/dL)" type="number" value={form.sugar || ''} onChange={(e) => setForm({ ...form, sugar: e.target.value })} />
+            </div>
+            <button className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Plus className="w-5 h-5" /> {tr("Add Reading")}</button>
+          </form>
+        </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'appts') {
+    const up = appts.filter((a) => a.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
+    const past = appts.filter((a) => a.date < today());
+    const list = tab === 'Upcoming' ? up : past;
+    body = (
+      <div>
+        <Top title="Appointments" onBack={() => go('home')} />
+        <div className="flex mx-5 mb-3 rounded-xl bg-white p-1">
+          {['Upcoming', 'Past'].map((t) => <button key={t} onClick={() => setTab(t)} className={`flex-1 rounded-lg py-1.5 text-sm ${tab === t ? 'bg-teal-600 text-white' : 'text-slate-600'}`}>{tr(t)}</button>)}
+        </div>
+        <div className="px-5 space-y-2 md:space-y-0 md:grid md:grid-cols-2 md:gap-3">
+          {list.length === 0 && <p className="text-center text-slate-400 py-10">{tr(`No ${tab.toLowerCase()} appointments.`, `لا توجد مواعيد ${tr(tab)}.`)}</p>}
+          {list.map((a) => (
+            <div key={a.id} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
+              <div className="w-11 h-11 rounded-full bg-blue-100 flex items-center justify-center font-semibold text-blue-800">{(a.doctor.replace(/^(Dr\.?|دكتور|د\.|د\/)\s*/i, '')[0] || 'D').toUpperCase()}</div>
+              <div className="flex-1"><p className="font-medium text-slate-800">{a.doctor}</p><p className="text-xs text-slate-500">{a.spec}</p>
+                <p className="text-xs text-slate-500">{a.date} {tr('at', 'الساعة')} {fmt12(a.time)} • {a.place}</p></div>
+              <button onClick={() => { go('book'); setForm(a); }} className="text-xs font-semibold text-teal-700">{tr('Edit', 'تعديل')}</button>
+              <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setAppts(appts.filter((x) => x.id !== a.id))} aria-label="Cancel appointment" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+            </div>
+          ))}
+        </div>
+        <div className="px-5 mt-4"><button onClick={() => go('book')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Plus className="w-5 h-5" /> {tr("Book Appointment")}</button></div>
+      </div>
+    );
+  }
+
+  if (screen === 'book') {
+    const f = { date: today(), time: '10:00', ...form };
+    const save = (e) => {
+      e.preventDefault();
+      if (!f.doctor?.trim()) return say('Enter the doctor name.');
+      if (!f.date || !f.time) return say('Choose a date and time.');
+      const appt = { id: f.id || Date.now(), doctor: /^(dr\.?\s|د\.|د\/|دكتور)/i.test(f.doctor.trim()) ? f.doctor.trim() : tr('Dr. ', 'د. ') + f.doctor.trim(), spec: f.spec || 'General', date: f.date, time: f.time, place: f.place || '' };
+      setAppts(f.id ? appts.map((a) => (a.id === f.id ? appt : a)) : [...appts, appt]);
+      say('Appointment booked'); setTab('Upcoming'); go('appts');
+    };
+    body = (
+      <div>
+        <Top title="Book Appointment" onBack={() => go('appts')} />
+        <form onSubmit={save} className="px-5 md:max-w-lg md:mx-auto space-y-3">
+          <Field label="Doctor" value={f.doctor || ''} onChange={(e) => setForm({ ...f, doctor: e.target.value })} />
+          <Field label="Specialty" value={f.spec || ''} onChange={(e) => setForm({ ...f, spec: e.target.value })} />
+          <Field label="Clinic or hospital" value={f.place || ''} onChange={(e) => setForm({ ...f, place: e.target.value })} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Date" type="date" value={f.date} onChange={(e) => setForm({ ...f, date: e.target.value })} />
+            <Field label="Time" type="time" value={f.time} onChange={(e) => setForm({ ...f, time: e.target.value })} />
+          </div>
+          <button className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr("Book Appointment")}</button>
+        </form>
+      </div>
+    );
+  }
+
+  if (screen === 'sos') {
+    const addContact = (e) => {
+      e.preventDefault();
+      if (!form.cname?.trim() || !form.cphone?.trim()) return say('Enter a name and phone number.');
+      setContacts([...contacts, { id: Date.now(), name: form.cname, phone: form.cphone }]); setForm({});
+    };
+    body = (
+      <div className="min-h-screen bg-gradient-to-b from-red-700 to-red-600 text-white pb-8">
+        <div className="px-5 pt-6"><button onClick={() => go('home')} aria-label="Back"><ChevronLeft /></button></div>
+        <div className="text-center px-8 mt-2">
+          <h1 className="text-2xl font-bold">{tr("Need help?")}</h1>
+          <p className="text-red-100 mt-1">{tr("We are here for you")}</p>
+          <p className="text-sm text-red-100 mt-4">{tr("Tap the button to call your first emergency contact.")}</p>
+          <a href={contacts[0] ? `tel:${contacts[0].phone.replace(/\s/g, '')}` : undefined} onClick={() => !contacts[0] && say('Add an emergency contact first.')}
+            className="mx-auto mt-6 w-44 h-44 rounded-full bg-white/20 flex items-center justify-center">
+            <span className="w-36 h-36 rounded-full bg-white text-red-600 text-4xl font-extrabold flex items-center justify-center shadow-xl">SOS</span>
+          </a>
+        </div>
+        <a href="tel:123" className="mx-5 mt-6 flex items-center justify-center gap-2 rounded-xl bg-white py-3 font-bold text-red-600"><Phone className="w-5 h-5" /> {tr('Call ambulance 123', 'اتصل بالإسعاف 123')}</a>
+        <div className="mx-5 mt-8 rounded-2xl bg-white p-4 text-slate-800">
+          <p className="font-semibold mb-2">{tr("Emergency Contacts")}</p>
+          {contacts.map((c) => (
+            <div key={c.id} className="flex items-center gap-3 py-2 border-b border-slate-100">
+              <div className="flex-1"><p className="font-medium">{c.name}</p><p className="text-xs text-slate-500">{c.phone}</p></div>
+              <a href={`tel:${c.phone.replace(/\s/g, '')}`} aria-label={`Call ${c.name}`} className="p-2 rounded-full bg-teal-50 text-teal-700"><Phone className="w-4 h-4" /></a>
+              <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setContacts(contacts.filter((x) => x.id !== c.id))} aria-label="Delete contact" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+            </div>
+          ))}
+          <form onSubmit={addContact} className="mt-3 space-y-2">
+            <Field label="Name" value={form.cname || ''} onChange={(e) => setForm({ ...form, cname: e.target.value })} />
+            <Field label="Phone" type="tel" value={form.cphone || ''} onChange={(e) => setForm({ ...form, cphone: e.target.value })} />
+            <button className={`w-full rounded-xl py-2.5 font-semibold ${TEAL}`}>{tr("Add contact")}</button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'history') body = <History profile={profile} setProfile={setProfile} list={rx} setList={setRx} record={record} onAddMeds={addFromRx} onBack={() => go('home')} say={say} />;
+
+  if (screen === 'assistant') body = <Assistant chat={chat} setChat={setChat} record={record} question={question} onSent={() => setQuestion('')} onBack={() => go('home')} />;
+
+  if (screen === 'info') {
+    const defs = {
+      'Personal Information': [['name', 'Full name'], ['email', 'Email'], ['phone', 'Phone']],
+      'Health Goals': [['bpGoal', 'Target systolic BP (mmHg)'], ['sugarGoal', 'Target blood sugar (mg/dL)']],
+    };
+    const texts = {
+      'About CareMate': 'CareMate v1.0 - your health companion for medications, appointments and health readings.',
+    };
+    const fields = defs[page];
+    const f = { name: user?.name || '', email: user?.email || '', ...profile, ...form };
+    const save = (e) => {
+      e.preventDefault();
+      if (page === 'Personal Information') {
+        if (!f.name) return say('Enter your name.');
+        setUser({ ...user, name: f.name, email: f.email });
+      }
+      setProfile({ ...profile, ...Object.fromEntries(fields.filter(([k]) => k !== 'name' && k !== 'email').map(([k]) => [k, f[k] || ''])) });
+      say('Saved'); go('profile');
+    };
+    body = (
+      <div>
+        <Top title={page} onBack={() => go('profile')} />
+        <div className="px-5">
+          {fields ? (
+            <form onSubmit={save} className="space-y-3">
+              {fields.map(([k, l]) => <Field key={k} label={l} value={f[k] || ''} onChange={(e) => setForm({ ...f, [k]: e.target.value })} />)}
+              <button className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr("Save")}</button>
+            </form>
+          ) : page === 'Settings' ? (
+            <div className="space-y-5 md:max-w-lg md:mx-auto">
+              {[
+                [tr('Appearance', 'المظهر'), (
+                  <div className="grid grid-cols-3 gap-2">
+                    {[['light', tr('Light', 'فاتح')], ['dark', tr('Dark', 'داكن')], ['auto', tr('Auto', 'تلقائي')]].map(([v, l]) => <button key={v} onClick={() => chooseTheme(v)} aria-pressed={theme === v} className={`rounded-xl py-2.5 text-sm font-semibold ${theme === v ? TEAL : 'bg-slate-100 text-slate-600'}`}>{l}</button>)}
+                  </div>
+                )],
+                [tr('Language', 'اللغة'), (
+                  <div className="grid grid-cols-2 gap-2">
+                    {[['ar', 'العربية'], ['en', 'English']].map(([code, label]) => <button key={code} onClick={() => { if (LANG !== code) switchLang(); }} aria-pressed={LANG === code} className={`rounded-xl py-2.5 text-sm font-semibold ${LANG === code ? TEAL : 'bg-slate-100 text-slate-600'}`}>{label}</button>)}
+                  </div>
+                )],
+                [tr('Notifications', 'الإشعارات'), perm === 'default'
+                  ? <button onClick={enableNotifications} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Turn on notifications', 'شغّل الإشعارات')}</button>
+                  : <p className="text-sm text-slate-600">{perm === 'granted' ? tr('On, while the app is open.', 'شغالة طول ما التطبيق مفتوح.') : tr('Not available. Check your browser settings.', 'مش متاحة. راجع إعدادات المتصفح.')}</p>],
+                [tr('Your data', 'بياناتك'), (
+                  <div className="space-y-2">
+                    <button onClick={backup} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Save a backup', 'احفظ نسخة احتياطية')}</button>
+                    <label className="block w-full cursor-pointer rounded-xl border border-teal-600 py-3 text-center font-semibold text-teal-700">{tr('Restore a backup', 'استرجع نسخة احتياطية')}<input type="file" accept="application/json,.json" onChange={restore} className="sr-only" /></label>
+                    <button onClick={() => { if (window.confirm(tr('Delete all CareMate data on this device?', 'تمسح كل بيانات CareMate من الجهاز؟'))) { Object.keys(localStorage).filter((k) => k.startsWith('caremate')).forEach((k) => localStorage.removeItem(k)); window.location.reload(); } }} className="w-full rounded-xl border border-red-200 text-red-600 py-3 font-semibold">{tr("Delete all data")}</button>
+                  </div>
+                )],
+              ].map(([title, content]) => (
+                <section key={title}>
+                  <h2 className="mb-2 px-1 text-sm font-semibold text-slate-500">{title}</h2>
+                  <div className="rounded-2xl bg-white p-4 shadow-sm">{content}</div>
+                </section>
+              ))}
+            </div>
+          ) : page === 'Help & Support' ? (
+            <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3 text-sm text-slate-600 leading-relaxed">
+              <p>{tr('CareMate helps you organise your medicines, appointments and health readings in one place. It reminds you of doses, records blood pressure and sugar, keeps your medical history, and has an SOS button and an AI assistant. It does not replace your doctor.', 'CareMate بيساعدك تنظم أدويتك ومواعيدك وقياساتك الصحية في مكان واحد. بيفكرك بالجرعات، وبيسجل الضغط والسكر، وبيحفظ تاريخك المرضي، وفيه زر SOS ومساعد ذكي. ومش بديل عن الدكتور.')}</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="rounded-2xl bg-white p-4 shadow-sm text-slate-600 text-sm leading-relaxed">{tr(texts[page])}</p>
+              {page === 'About CareMate' && (
+                <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3 text-sm">
+                  {[['Gmail', 'mohamed.haitham2077@gmail.com', 'mailto:mohamed.haitham2077@gmail.com'], ['LinkedIn', 'Mohamed Haytham', 'https://www.linkedin.com/in/mohamed-haytham-640337383'], ['Facebook', 'Mohamed Haytham', 'https://www.facebook.com/share/1CJtqxKKC4/'], ['Instagram', 'mohamed.haitham_1', 'https://www.instagram.com/mohamed.haitham_1']].map(([name, text, url]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="block rounded-xl border border-slate-200 p-3"><span className="block font-semibold text-slate-800">{name}</span>{React.createElement({ Gmail: MailIcon, LinkedIn: LinkedinIcon, Facebook: FacebookIcon, Instagram: InstagramIcon }[name], { className: 'my-1 w-6 h-6 text-teal-600', 'aria-hidden': true })}<span dir="ltr" className="block text-teal-700 break-all">{text}</span></a>)}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'profile') {
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    body = (
+      <div className="pb-28">
+        <Top title="Profile" />
+        <div className="mx-5 rounded-2xl bg-white p-4 shadow-sm flex items-center gap-3">
+          <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center text-xl font-bold text-blue-800">{user?.name?.[0]?.toUpperCase()}</div>
+          <div><p className="font-semibold text-slate-800">{user?.name}</p><p className="text-sm text-slate-500">{user?.email}</p></div>
+        </div>
+        <div className="mx-5 mt-4 rounded-2xl bg-white shadow-sm divide-y divide-slate-100">
+          {items.map(([t, to]) => (
+            <button key={t} onClick={() => { if (to === 'info') setPage(t); go(to); }} className="w-full flex justify-between items-center px-4 py-3.5 text-start text-slate-700">{tr(t)}<ChevronRight className="w-4 h-4 text-slate-400" /></button>
+          ))}
+        </div>
+        <div className="px-5 mt-4"><button onClick={() => { setUser(null); setChat([]); go('login'); }} className="w-full rounded-xl border border-red-200 text-red-600 py-3 font-semibold flex items-center justify-center gap-2"><LogOut className="w-5 h-5" /> {tr("Log out")}</button></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-200">
+      <div className="relative mx-auto max-w-md md:max-w-2xl lg:max-w-4xl min-h-screen bg-slate-50 text-slate-800 shadow-xl">
+        {body}
+        <footer dir="ltr" className={`print:hidden pt-2 text-center text-[10px] text-slate-400 ${showNav ? 'pb-24' : screen === 'assistant' ? 'pb-20' : 'pb-3'}`}>CareMate · by <span className="font-semibold text-slate-500">Mohamed Haytham</span></footer>
+        {toast && <div role="status" className="fixed bottom-24 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-sm rounded-full px-4 py-2 z-50">{toast}</div>}
+        {showNav && (
+          <nav className="print:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-white border-t border-slate-200 flex justify-around items-end px-2 pt-2 pb-3">
+            {nav.slice(0, 2).map(([k, I, l]) => <button key={k} onClick={() => go(k)} className={`flex flex-col items-center text-xs gap-0.5 ${screen === k ? 'text-teal-600' : 'text-slate-400'}`}><I className="w-6 h-6" />{tr(l)}</button>)}
+            <button onClick={() => go('addMed')} aria-label="Add medication" className="-mt-7 w-14 h-14 rounded-full bg-teal-600 text-white shadow-lg flex items-center justify-center"><Plus className="w-7 h-7" /></button>
+            {nav.slice(2).map(([k, I, l]) => <button key={k} onClick={() => go(k)} className={`flex flex-col items-center text-xs gap-0.5 ${screen === k ? 'text-teal-600' : 'text-slate-400'}`}><I className="w-6 h-6" />{tr(l)}</button>)}
+          </nav>
+        )}
+      </div>
+    </div>
+  );
+}

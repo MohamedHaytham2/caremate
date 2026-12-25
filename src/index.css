@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { min-height: 100%; margin: 0; }
+body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+
+[dir='rtl'] .lucide-chevron-left, [dir='rtl'] .lucide-chevron-right { transform: scaleX(-1); }
+
+/* الوضع الداكن (على الشاشة بس، الطباعة بتفضل فاتحة) */
+@media screen {
+  html.dark { color-scheme: dark; background: #020617; }
+  html.dark .bg-slate-200 { background-color: #020617; }
+  html.dark .bg-slate-50 { background-color: #0f172a; }
+  html.dark .bg-white { background-color: #1e293b; }
+  html.dark .bg-white.text-red-600 { background-color: #fff; }
+  html.dark .bg-slate-100 { background-color: #334155; }
+  html.dark .from-teal-50 { background-image: none; background-color: #132033; }
+  html.dark .bg-teal-50 { background-color: #134e4a; }
+  html.dark .bg-rose-50 { background-color: #3f1d2b; }
+  html.dark .bg-amber-50 { background-color: #3b2a10; }
+  html.dark .bg-sky-50 { background-color: #0c2d44; }
+  html.dark .bg-blue-100 { background-color: #1e3a5f; }
+  html.dark .text-slate-800, html.dark .text-slate-700 { color: #f1f5f9; }
+  html.dark .text-slate-600, html.dark .text-slate-500 { color: #cbd5e1; }
+  html.dark .text-blue-900, html.dark .text-blue-800 { color: #93c5fd; }
+  html.dark .text-teal-700, html.dark .text-teal-600 { color: #5eead4; }
+  html.dark .text-amber-800, html.dark .text-amber-700 { color: #fcd34d; }
+  html.dark .border-slate-100, html.dark .border-slate-200, html.dark .border-slate-300, html.dark .border-teal-100 { border-color: #334155; }
+  html.dark .divide-slate-100 > * { border-color: #334155; }
+  html.dark input:not(.bg-transparent), html.dark select, html.dark textarea { background-color: #0f172a; color: #f1f5f9; }
+  html.dark input.bg-transparent { color: #f1f5f9; }
+}
