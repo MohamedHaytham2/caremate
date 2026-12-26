@@ -41,6 +41,8 @@ export default function Journey({ meds = [], vitals = {}, symptoms = [], plan = 
     addReadings(vitals.sugar, tr('Blood sugar', 'السكر'), 'mg/dL', Activity, '#7c3aed');
     addReadings(vitals.temp, tr('Temperature', 'الحرارة'), '°C', Activity, '#dc2626');
     addReadings(vitals.pulse, tr('Pulse', 'النبض'), 'bpm', Activity, '#0f766e');
+    addReadings(vitals.oxygen, tr('Oxygen', 'الأكسجين'), '%', Activity, '#0ea5e9');
+    addReadings(vitals.resp, tr('Breathing rate', 'معدل التنفس'), '/min', Activity, '#0891b2');
     for (const s of symptoms) {
       if (s.date !== day) continue;
       out.push({ kind: 'symptom', time: s.time || '', title: `${sym(s)}${s.severity ? ` · ${s.severity}/10` : ''}`, status: 'symptom', icon: Stethoscope, color: '#d97706' });
@@ -57,7 +59,7 @@ export default function Journey({ meds = [], vitals = {}, symptoms = [], plan = 
     return days.map((d) => {
       const dueMeds = meds.filter((m) => m.freq !== 'As needed');
       const taken = dueMeds.filter((m) => m.log?.[d]?.status === 'taken' || m.done?.[d]).length;
-      const readings = ['bp', 'sugar', 'temp', 'pulse'].reduce((n, k) => n + (vitals[k] || []).filter((x) => readingAt(x).slice(0, 10) === d).length, 0);
+      const readings = ['bp', 'sugar', 'temp', 'pulse', 'oxygen', 'resp'].reduce((n, k) => n + (vitals[k] || []).filter((x) => readingAt(x).slice(0, 10) === d).length, 0);
       const syms = symptoms.filter((s) => s.date === d).length;
       const planDone = plan.filter((i) => i.done?.[d]).length;
       const checked = !!checkins[d];

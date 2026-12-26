@@ -20,22 +20,26 @@ import Scan from './Scan.jsx';
 import Interactions from './Interactions.jsx';
 import Doctor from './Doctor.jsx';
 import Journey from './Journey.jsx';
+import Family from './Family.jsx';
+import { prefixFor, activeId, activeProfile, loadProfiles, setActive } from './family.js';
 import SharedView from './SharedView.jsx';
 import { localCheck } from './interactions-data.js';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
 import { signUp, logIn, logOut } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
 
+// كل مفتاح بيتحفظ في مساحة الفرد المعروض دلوقتي (صاحب الحساب أو فرد من العيلة)
 function useLocal(key, initial) {
+  const full = useRef(prefixFor() + key).current;
   const [v, setV] = useState(() => {
     try {
-      const s = localStorage.getItem('caremate2:' + key);
+      const s = localStorage.getItem(full);
       return s ? JSON.parse(s) : initial;
     } catch { return initial; }
   });
   useEffect(() => {
-    try { localStorage.setItem('caremate2:' + key, JSON.stringify(v)); } catch {}
-  }, [key, v]);
+    try { localStorage.setItem(full, JSON.stringify(v)); } catch {}
+  }, [full, v]);
   return [v, setV];
 }
 
@@ -76,6 +80,8 @@ export default function App({ session }) {
   const [sugar, setSugar] = useLocal('sugar', []);
   const [temp, setTemp] = useLocal('temp', []);
   const [pulse, setPulse] = useLocal('pulse', []);
+  const [oxygen, setOxygen] = useLocal('oxygen', []);
+  const [resp, setResp] = useLocal('resp', []);
   const [appts, setAppts] = useLocal('appts', []);
   const [contacts, setContacts] = useLocal('contacts', []);
   const [symptoms, setSymptoms] = useLocal('symptoms', []);
@@ -162,6 +168,11 @@ export default function App({ session }) {
     } catch { say(tr('This is not a valid backup file.', 'ده مش ملف نسخة احتياطية سليم.')); }
   };
 
+  const [bigText, setBigText] = useState(() => localStorage.getItem('caremate2:textScale') === 'big');
+  useEffect(() => {
+    document.documentElement.style.fontSize = bigText ? '19px' : '';
+    try { localStorage.setItem('caremate2:textScale', bigText ? 'big' : 'normal'); } catch {}
+  }, [bigText]);
   const [theme, setThemeState] = useState(getTheme);
   const chooseTheme = (t) => { setTheme(t); setThemeState(t); };
 
@@ -192,7 +203,7 @@ export default function App({ session }) {
       allergies: profile.allergies || '', weight: profile.weight || '', height: profile.height || '',
     },
     meds: sorted.map((m) => ({ name: m.name, dosage: m.dosage, note: m.note || '', freq: m.freq, time: m.time })),
-    vitals: { bp: bp.slice(-10), sugar: sugar.slice(-10), temp: temp.slice(-10), pulse: pulse.slice(-10) },
+    vitals: { bp: bp.slice(-10), sugar: sugar.slice(-10), temp: temp.slice(-10), pulse: pulse.slice(-10), oxygen: oxygen.slice(-10), resp: resp.slice(-10) },
     symptoms: [...symptoms].sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`)).slice(-10)
       .map((x) => ({ date: x.date, symptom: x.symptom, label: x.symptom === 'other' ? x.name : '', severity: x.severity, regions: x.regions || [], notes: x.notes || '' })),
     labs: labs.slice(-10).map((l) => ({ kind: l.kind, name: l.name, value: l.value, unit: l.unit || '', refLow: l.refLow ?? '', refHigh: l.refHigh ?? '', date: l.date })),
@@ -315,12 +326,18 @@ export default function App({ session }) {
     const next = sorted.filter((m) => !isDone(m));
     const doneCount = meds.length - next.length;
     const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    const viewing = activeProfile();
     body = (
       <div className="pb-28 md:grid md:grid-cols-2 md:items-start md:content-start">
         <div className="md:col-span-2 flex items-center justify-between px-5 pt-7">
           <div>
             <p className="text-sm text-slate-500">{tr(greet)}{tr(',', '،')}</p>
-            <p className="text-2xl font-bold text-slate-800">{user?.name} 👋</p>
+            <p className="text-2xl font-bold text-slate-800">{viewing?.name || user?.name} 👋</p>
+            {viewing && (
+              <button onClick={() => { setActive('me'); window.location.reload(); }} className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">
+                {tr('Family file', 'ملف عائلي')}: {viewing.name} · {tr('back to me', 'ارجع لملفي')}
+              </button>
+            )}
           </div>
           <button onClick={() => go('reminders')} aria-label="Reminders" className="relative p-2 rounded-full bg-white shadow-sm">
             <Bell className="w-5 h-5" />{next.length > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />}
@@ -530,13 +547,15 @@ export default function App({ session }) {
     const add = (e) => {
       e.preventDefault();
       const bad = (v, lo, hi) => v && !(Number(v) >= lo && Number(v) <= hi);
-      if (bad(form.bp, 40, 300) || bad(form.sugar, 10, 1000) || bad(form.temp, 30, 45) || bad(form.pulse, 25, 250)) return say('Check the reading, the number looks wrong.');
-      if (!form.bp && !form.sugar && !form.temp && !form.pulse) return say('Enter at least one reading.');
+      if (bad(form.bp, 40, 300) || bad(form.sugar, 10, 1000) || bad(form.temp, 30, 45) || bad(form.pulse, 25, 250) || bad(form.oxygen, 50, 100) || bad(form.resp, 4, 60)) return say('Check the reading, the number looks wrong.');
+      if (!form.bp && !form.sugar && !form.temp && !form.pulse && !form.oxygen && !form.resp) return say('Enter at least one reading.');
       const at = new Date().toISOString();
       if (form.bp) setBp([...bp, { v: Number(form.bp), at }].slice(-30));
       if (form.sugar) setSugar([...sugar, { v: Number(form.sugar), at }].slice(-30));
       if (form.temp) setTemp([...temp, { v: Number(form.temp), at }].slice(-30));
       if (form.pulse) setPulse([...pulse, { v: Number(form.pulse), at }].slice(-30));
+      if (form.oxygen) setOxygen([...oxygen, { v: Number(form.oxygen), at }].slice(-30));
+      if (form.resp) setResp([...resp, { v: Number(form.resp), at }].slice(-30));
       setForm({}); say('Reading added');
     };
     const Card = ({ title, icon: I, val, unit, data, color, goal, pad, note }) => (
@@ -570,6 +589,8 @@ export default function App({ session }) {
           <Card title="Blood Sugar" icon={Droplet} val={vals(sugar).at(-1) ?? '—'} unit="mg/dL" data={vals(sugar)} color="#0284c7" goal={Number(profile.sugarGoal)} />
           <Card title="Temperature" icon={Thermometer} val={vals(temp).at(-1) ?? '—'} unit="°C" data={vals(temp)} color="#ea580c" pad={0.5} note={vals(temp).at(-1) >= 38 ? '38 °C or more is a fever. Check with your doctor. If you feel unwell, call 123.' : ''} />
           <Card title="Pulse (HR)" icon={HeartPulse} val={vals(pulse).at(-1) ?? '—'} unit="bpm" data={vals(pulse)} color="#7c3aed" pad={10} />
+          <Card title="Oxygen (SpO2)" icon={Droplet} val={vals(oxygen).at(-1) ?? '—'} unit="%" data={vals(oxygen)} color="#0ea5e9" pad={2} note={vals(oxygen).at(-1) && vals(oxygen).at(-1) < 94 ? tr('Below 94% is low. Call your doctor, and 123 if you are short of breath.', 'أقل من ٩٤٪ قليل. كلم الدكتور، واتصل بـ ١٢٣ لو عندك ضيق تنفس.') : ''} />
+          <Card title="Breathing rate" icon={Activity} val={vals(resp).at(-1) ?? '—'} unit="/min" data={vals(resp)} color="#0891b2" pad={3} note={vals(resp).at(-1) >= 25 ? tr('25 or more a minute at rest is high. Call your doctor.', '٢٥ أو أكتر في الدقيقة وإنت مرتاح رقم عالي. كلم الدكتور.') : ''} />
           <form onSubmit={add} className="rounded-2xl bg-white p-4 shadow-sm space-y-3">
             <p className="font-semibold text-slate-800">{tr("Add Reading")}</p>
             <div className="grid grid-cols-2 gap-3">
@@ -577,6 +598,8 @@ export default function App({ session }) {
               <Field label="Sugar (mg/dL)" type="number" value={form.sugar || ''} onChange={(e) => setForm({ ...form, sugar: e.target.value })} />
               <Field label="Temperature (°C)" type="number" step="0.1" inputMode="decimal" value={form.temp || ''} onChange={(e) => setForm({ ...form, temp: e.target.value })} />
               <Field label="Pulse (bpm)" type="number" inputMode="numeric" value={form.pulse || ''} onChange={(e) => setForm({ ...form, pulse: e.target.value })} />
+              <Field label="Oxygen SpO2 (%)" type="number" inputMode="numeric" value={form.oxygen || ''} onChange={(e) => setForm({ ...form, oxygen: e.target.value })} />
+              <Field label="Breathing rate (/min)" type="number" inputMode="numeric" value={form.resp || ''} onChange={(e) => setForm({ ...form, resp: e.target.value })} />
             </div>
             <button className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Plus className="w-5 h-5" /> {tr("Add Reading")}</button>
           </form>
@@ -587,7 +610,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'report') body = (
-    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} plan={plan} onBack={() => go('metrics')} onDoctor={() => go('doctor')} say={say} />
+    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse, oxygen, resp }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} plan={plan} onBack={() => go('metrics')} onDoctor={() => go('doctor')} say={say} />
   );
 
   if (screen === 'scan') body = (
@@ -607,8 +630,12 @@ export default function App({ session }) {
     <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={() => go('profile')} say={say} />
   );
 
+  if (screen === 'family') body = (
+    <Family ownerName={user?.name || ''} onBack={() => go('profile')} say={say} />
+  );
+
   if (screen === 'journey') body = (
-    <Journey meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} plan={plan} appts={appts} checkins={checkins} setCheckins={setCheckins} onBack={() => go('home')} say={say} />
+    <Journey meds={sorted} vitals={{ bp, sugar, temp, pulse, oxygen, resp }} symptoms={symptoms} plan={plan} appts={appts} checkins={checkins} setCheckins={setCheckins} onBack={() => go('home')} say={say} />
   );
 
   if (screen === 'plan') body = <CarePlan items={plan} setItems={setPlan} onBack={() => go('home')} say={say} />;
@@ -760,6 +787,11 @@ export default function App({ session }) {
                     {[['light', tr('Light', 'فاتح')], ['dark', tr('Dark', 'داكن')], ['auto', tr('Auto', 'تلقائي')]].map(([v, l]) => <button key={v} onClick={() => chooseTheme(v)} aria-pressed={theme === v} className={`rounded-xl py-2.5 text-sm font-semibold ${theme === v ? TEAL : 'bg-slate-100 text-slate-600'}`}>{l}</button>)}
                   </div>
                 )],
+                [tr('Larger text for easier reading', 'خط أكبر لسهولة القراءة'), (
+                  <button onClick={() => setBigText(!bigText)} aria-pressed={bigText} className={`w-full rounded-xl py-3 text-sm font-semibold ${bigText ? TEAL : 'bg-slate-100 text-slate-600'}`}>
+                    {bigText ? tr('On - tap to turn off', 'مفتوح - دوس عشان تقفله') : tr('Turn on larger text', 'شغّل الخط الأكبر')}
+                  </button>
+                )],
                 [tr('Language', 'اللغة'), (
                   <div className="grid grid-cols-2 gap-2">
                     {[['ar', 'العربية'], ['en', 'English']].map(([code, label]) => <button key={code} onClick={() => { if (LANG !== code) switchLang(); }} aria-pressed={LANG === code} className={`rounded-xl py-2.5 text-sm font-semibold ${LANG === code ? TEAL : 'bg-slate-100 text-slate-600'}`}>{label}</button>)}
@@ -809,7 +841,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Family health profiles', 'family'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />

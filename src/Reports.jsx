@@ -49,6 +49,8 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
     ['Blood Sugar', 'سكر الدم', 'mg/dL', vitals.sugar],
     ['Temperature', 'الحرارة', '°C', vitals.temp],
     ['Pulse (HR)', 'النبض', 'bpm', vitals.pulse],
+    ['Oxygen (SpO2)', 'الأكسجين', '%', vitals.oxygen],
+    ['Breathing rate', 'معدل التنفس', '/min', vitals.resp],
   ].map(([en, ar, unit, arr]) => {
     const all = vals(arr);
     const inside = dated(arr).filter((x) => inRange(x.date));

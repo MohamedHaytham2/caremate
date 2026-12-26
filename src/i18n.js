@@ -6,6 +6,11 @@ document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
 const AR = {
  "Doctor communication": "التواصل مع الدكتور",
  "Daily journey": "الرحلة اليومية",
+ "Family health profiles": "الملف الصحي للعائلة",
+ "Oxygen (SpO2)": "الأكسجين",
+ "Breathing rate": "معدل التنفس",
+ "Relation": "القرابة",
+ "Date of birth (optional)": "تاريخ الميلاد (اختياري)",
  "Your daily journey": "رحلتك اليومية",
  "Doctor name (optional)": "اسم الدكتور (اختياري)",
  "Drug interactions": "تفاعل الأدوية",

@@ -5,7 +5,8 @@ import { me } from './auth.js';
 const PREFIX = 'caremate2:';
 const OWNER = 'caremate2:owner';
 const SYNC_AT = 'caremate2:syncAt';
-const SKIP = new Set(['user', 'lang', 'theme', 'notified', 'owner', 'syncAt']);
+// activeProfile وtextScale إعدادات الجهاز نفسه، مش بيانات طبية
+const SKIP = new Set(['user', 'lang', 'theme', 'notified', 'owner', 'syncAt', 'activeProfile', 'textScale']);
 
 export const owner = () => localStorage.getItem(OWNER) || '';
 export const localUpdatedAt = () => Number(localStorage.getItem(SYNC_AT) || 0);
