@@ -4,57 +4,18 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.5';
+export const VERSION = '1.1';
 
 export const RELEASES = [
   {
-    v: '1.5',
-    date: '2026-12-26',
-    title: ['Versioning and What\'s new', 'الإصدارات وصفحة الجديد'],
-    items: [
-      ['The app now carries a version number, shown on the profile', 'التطبيق بقى ليه رقم إصدار، ظاهر في حسابي'],
-      ['A What\'s new screen lists every release with its date and what it added', 'صفحة "الجديد" فيها كل إصدار بتاريخه واللي اتضاف فيه'],
-    ],
-  },
-  {
-    v: '1.4',
-    date: '2026-12-26',
-    title: ['Medication adherence', 'الالتزام بالأدوية'],
-    items: [
-      ['Taken, snoozed or skipped on every scheduled dose, with the real time it was taken', 'اتاخد / اتأجل / ماخدتهاش لكل جرعة، مع الوقت الحقيقي'],
-      ['A reason is saved when a dose is skipped, and missed doses are recorded', 'سبب بيتحفظ لما الجرعة تتفوت، والجرعات الفايتة بتتسجل'],
-      ['Weekly and monthly adherence percentage overall and for each medicine', 'نسبة الالتزام أسبوعي وشهري، للكل ولكل دوا'],
-      ['Full history per medicine, and a warning when doses keep getting missed', 'سجل كامل لكل دوا، وتنبيه لما الجرعات تتفوت'],
-    ],
-  },
-  {
-    v: '1.3',
-    date: '2026-12-26',
-    title: ['Labs and imaging', 'التحاليل والأشعة'],
-    items: [
-      ['Lab results with the result, unit and the lab reference range', 'نتائج التحاليل بالقيمة والوحدة والمعدل المرجعي للمعمل'],
-      ['Out-of-range values flagged, comparison with the previous result and a trend line', 'تمييز القيم خارج المعدل، ومقارنة بالنتيجة السابقة ورسم للتطور'],
-      ['Photo or PDF of the result kept with it, and imaging reports stored', 'صورة أو PDF للنتيجة محفوظة معاها، وتقارير الأشعة'],
-    ],
-  },
-  {
-    v: '1.2',
-    date: '2026-12-26',
-    title: ['Health report with PDF', 'التقرير الصحي وPDF'],
-    items: [
-      ['One report from the whole record: history, medicines, vitals, symptoms, labs, appointments', 'تقرير واحد من كل السجل: التاريخ المرضي والأدوية والقياسات والأعراض والتحاليل والمواعيد'],
-      ['Last 7 days, 30 days, 3 months or a custom period', 'آخر ٧ أيام أو ٣٠ يوم أو ٣ شهور أو فترة محددة'],
-      ['Save as PDF to share with the doctor, and a preview of exactly what the PDF shows', 'حفظ PDF للمشاركة مع الدكتور، ومعاينة لشكل الـ PDF'],
-    ],
-  },
-  {
     v: '1.1',
     date: '2026-12-26',
-    title: ['Daily symptoms', 'الأعراض اليومية'],
+    title: ['Phase 1: your record, reports and medicines', 'المرحلة الأولى: سجلك وتقاريرك وأدويتك'],
     items: [
-      ['Log a symptom with its severity from 0 to 10 and where it hurts on a body map', 'تسجيل العرض وشدته من ٠ لـ ١٠ ومكانه على رسم الجسم'],
-      ['Start time, duration, notes, a photo and a voice note', 'وقت البداية والمدة والملاحظات وصورة وتسجيل صوتي'],
-      ['A 14-day chart to see how symptoms change over time', 'رسم لآخر ١٤ يوم لمتابعة تغير الأعراض'],
+      ['Daily symptoms: severity 0-10, where it hurts on a body map, start time, duration, notes, a photo and a voice note, with a 14-day chart', 'الأعراض اليومية: الشدة من ٠ لـ ١٠، ومكان الألم على رسم الجسم، ووقت البداية والمدة والملاحظات وصورة وتسجيل صوتي، مع رسم لآخر ١٤ يوم'],
+      ['Health report: one report across the whole record, last 7/30/90 days or a custom period, saved as PDF for the doctor', 'التقرير الصحي: تقرير واحد من كل السجل، آخر ٧ أو ٣٠ أو ٩٠ يوم أو فترة محددة، ويتحفظ PDF للدكتور'],
+      ['Labs and imaging: results with the lab reference range, out-of-range flags, comparison with the previous result, a trend line, and the result photo or PDF', 'التحاليل والأشعة: النتائج بالمعدل المرجعي، وتمييز اللي خارج المعدل، ومقارنة بالنتيجة السابقة، ورسم للتطور، وصورة أو PDF للنتيجة'],
+      ['Medication adherence: taken, snoozed or skipped with the real time, skip reasons, missed doses, weekly and monthly percentages and a warning when doses keep getting missed', 'الالتزام بالأدوية: اتاخد أو اتأجل أو ماخدتهاش بالوقت الحقيقي، وأسباب الفوات، والجرعات الفايتة، ونسبة أسبوعية وشهرية، وتنبيه لما الجرعات تتفوت'],
     ],
   },
   {
