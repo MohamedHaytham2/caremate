@@ -298,6 +298,19 @@ export async function verifyMedicine({ name, activeIngredient }) {
       }
     }
   }
+  // أدوية مركبة (برد مثلًا): بنأكد كل مادة لوحدها، ولو كلها اتأكدت يبقى الدوا معروف
+  const parts = String(activeIngredient || '').split(/[\/+,&]|\band\b/i).map((x) => stripStrength(x)).filter((x) => x.length > 3);
+  if (parts.length >= 2) {
+    const found = [];
+    for (const part of parts) {
+      const approx = await rx(`${RX}/approximateTerm.json?term=${encodeURIComponent(part)}&maxEntries=3`);
+      const top = (approx?.approximateGroup?.candidate || []).find((c) => Number(c.score || 0) >= 4);
+      if (!top) { found.length = 0; break; }
+      const props = await rx(`${RX}/rxcui/${top.rxcui}/properties.json`);
+      found.push(props?.properties?.name || top.name || part);
+    }
+    if (found.length === parts.length) return { verified: true, source: 'RxNorm', ingredient: found.join(' + '), matched: found.join(' + '), combined: true };
+  }
   return { verified: false, source: 'RxNorm' };
 }
 
