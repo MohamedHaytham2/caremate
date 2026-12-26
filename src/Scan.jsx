@@ -53,7 +53,7 @@ export default function Scan({ record, onAdd, onBack, say }) {
     if (!draft.name.trim()) return say(tr('Write the medicine name.', 'اكتب اسم الدوا.'));
     onAdd({
       name: draft.name.trim(),
-      dosage: [draft.strength, draft.activeIngredient].filter(Boolean).join(' · ') || tr('1 Tablet', 'قرص'),
+      dosage: draft.strength || tr('1 Tablet', 'قرص'),
       note: [draft.activeIngredient, draft.manufacturer, draft.form].filter(Boolean).join(' · '),
       freq: draft.freq,
       time: draft.time || '09:00',
