@@ -4,9 +4,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
   Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
-  Thermometer, HeartPulse, Stethoscope, FlaskConical, Clock, X, ScanLine,
+  Thermometer, HeartPulse, Stethoscope, FlaskConical, Clock, X, ScanLine, ShieldCheck, AlertTriangle,
 } from 'lucide-react';
-import { TEAL, Field, Top } from './ui.jsx';
+import { TEAL, Field, Top, BackBtn } from './ui.jsx';
 import { getTheme, setTheme } from './theme.js';
 import History, { byDate } from './History.jsx';
 import Assistant from './Assistant.jsx';
@@ -17,6 +17,8 @@ import Adherence from './Adherence.jsx';
 import Releases, { VERSION } from './Releases.jsx';
 import CarePlan, { planSummary, dueOn, isDone as planDone, today as planToday } from './CarePlan.jsx';
 import Scan from './Scan.jsx';
+import Interactions from './Interactions.jsx';
+import { localCheck } from './interactions-data.js';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
 import { signUp, logIn, logOut } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
@@ -87,6 +89,7 @@ export default function App({ session }) {
   const [page, setPage] = useState('');
   const [rx, setRx] = useLocal('rx', []);
   const [chat, setChat] = useLocal('chat', []);
+  const [interactions, setInteractions] = useLocal('interactions', null);
   const [ask, setAsk] = useState('');
   const [question, setQuestion] = useState('');
   const [skipFor, setSkipFor] = useState(null);
@@ -263,7 +266,7 @@ export default function App({ session }) {
     const su = screen === 'signup';
     body = (
       <div className="min-h-screen px-6 md:px-32 lg:px-60 pt-10 bg-gradient-to-b from-teal-50 to-white">
-        {su && <button onClick={() => go('login')} aria-label="Back"><ChevronLeft /></button>}
+        {su && <BackBtn onClick={() => go('login')} />}
         {!su && <div className="flex flex-col items-center mb-6"><Logo /><h1 className="mt-3 text-3xl font-bold"><span className="text-blue-900">Care</span><span className="text-teal-500">Mate</span></h1></div>}
         <h2 className="text-2xl font-semibold text-slate-800 mb-1">{tr(su ? 'Create Account' : 'Welcome back')}</h2>
         <p className="text-slate-500 text-sm mb-5">{tr(su ? "Let's create your account" : 'Please log in to your account')}</p>
@@ -380,7 +383,7 @@ export default function App({ session }) {
     const list = meds.filter((m) => medTab === 'All' || (medTab === 'Active' ? !isDone(m) : isDone(m)));
     body = (
       <div className="pb-28">
-        <Top title="Medications" />
+        <Top title="Medications" onBack={() => go('home')} />
         <div className="flex gap-2 px-5 mb-3">
           {['All', 'Active', 'Completed'].map((t) => (
             <button key={t} onClick={() => setMedTab(t)} className={`px-4 py-1.5 rounded-full text-sm ${medTab === t ? 'bg-teal-600 text-white' : 'bg-white text-slate-600'}`}>{tr(t)}</button>
@@ -399,6 +402,20 @@ export default function App({ session }) {
           ))}
         </div>
         <div className="px-5 mt-4 space-y-2">
+          {(() => {
+            const risky = localCheck(meds);
+            if (!risky.length) return null;
+            const high = risky.filter((r) => r.severity === 'high');
+            return (
+              <button onClick={() => go('interactions')} className={`w-full rounded-xl p-3 text-start ring-1 ${high.length ? 'bg-red-50 ring-red-200' : 'bg-amber-50 ring-amber-200'}`}>
+                <p className={`flex items-center gap-2 text-sm font-semibold ${high.length ? 'text-red-700' : 'text-amber-800'}`}>
+                  <AlertTriangle className="w-4 h-4" /> {high.length ? tr('A dangerous interaction between your medicines', 'فيه تفاعل خطر بين أدويتك') : tr('An interaction to check with your pharmacist', 'فيه تفاعل يستاهل تسأل عنه الصيدلي')}
+                </p>
+                <p className="mt-1 text-xs text-slate-600">{risky.map((r) => `${r.nameA} + ${r.nameB}`).join(' · ')} - {tr('tap to see why', 'دوس تشوف السبب')}</p>
+              </button>
+            );
+          })()}
+          <button onClick={() => go('interactions')} className="w-full rounded-xl border border-teal-600 py-3 font-semibold text-teal-700 flex items-center justify-center gap-2"><ShieldCheck className="w-5 h-5" /> {tr('Check drug interactions', 'افحص تفاعل الأدوية')}</button>
           <button onClick={() => go('scan')} className="w-full rounded-xl border border-teal-600 py-3 font-semibold text-teal-700 flex items-center justify-center gap-2"><ScanLine className="w-5 h-5" /> {tr('Scan a medicine box', 'امسح علبة دوا')}</button>
           <button onClick={() => go('addMed')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Plus className="w-5 h-5" /> {tr("Add Medication")}</button>
         </div>
@@ -513,7 +530,7 @@ export default function App({ session }) {
           <p>{tr('Pulse (bpm)')}: {vals(pulse).join(' , ') || '—'}</p>
         </div>
         <div className="print:hidden">
-        <Top title="Health Metrics" />
+        <Top title="Health Metrics" onBack={() => go('home')} />
         <div className="px-5 space-y-3">
           <button onClick={() => go('report')} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Doctor report (PDF)', 'تقرير للدكتور (PDF)')}</button>
           <Card title="Systolic BP" icon={Activity} val={vals(bp).at(-1) ?? '—'} unit="mmHg" data={vals(bp)} color="#0d9488" goal={Number(profile.bpGoal)} />
@@ -547,6 +564,10 @@ export default function App({ session }) {
       say={say}
       onAdd={(m) => setMeds((cur) => [...cur, { id: Date.now(), name: m.name, dosage: m.dosage, note: m.note, freq: m.freq, time: m.time, done: {}, scanned: m.scanned }])}
     />
+  );
+
+  if (screen === 'interactions') body = (
+    <Interactions meds={sorted} record={{ profile, allergies: profile.allergies, conditions: profile.conditions }} cache={interactions} setCache={setInteractions} onBack={() => { setMedTab('All'); go('meds'); }} say={say} />
   );
 
   if (screen === 'plan') body = <CarePlan items={plan} setItems={setPlan} onBack={() => go('home')} say={say} />;
@@ -621,7 +642,7 @@ export default function App({ session }) {
     };
     body = (
       <div className="min-h-screen bg-gradient-to-b from-red-700 to-red-600 text-white pb-8">
-        <div className="px-5 pt-6"><button onClick={() => go('home')} aria-label="Back"><ChevronLeft /></button></div>
+        <div className="px-5 pt-6"><BackBtn onClick={() => go('home')} /></div>
         <div className="text-center px-8 mt-2">
           <h1 className="text-2xl font-bold">{tr("Need help?")}</h1>
           <p className="text-red-100 mt-1">{tr("We are here for you")}</p>
@@ -744,7 +765,7 @@ export default function App({ session }) {
     const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
-        <Top title="Profile" />
+        <Top title="Profile" onBack={() => go('home')} />
         <div className="mx-5 rounded-2xl bg-white p-4 shadow-sm flex items-center gap-3">
           <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center text-xl font-bold text-blue-800">{user?.name?.[0]?.toUpperCase()}</div>
           <div className="min-w-0"><p className="font-semibold text-slate-800">{user?.name}</p><p className="text-sm text-slate-500">{user?.email}</p>
