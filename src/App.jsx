@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
   Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
-  Thermometer, HeartPulse, Stethoscope, FlaskConical, Clock, X, ScanLine, ShieldCheck, AlertTriangle,
+  Thermometer, HeartPulse, Stethoscope, FlaskConical, Clock, X, ScanLine, ShieldCheck, AlertTriangle, MapPin,
 } from 'lucide-react';
 import { TEAL, Field, Top, BackBtn } from './ui.jsx';
 import { getTheme, setTheme } from './theme.js';
@@ -89,6 +89,7 @@ export default function App({ session }) {
   const [vaccines, setVaccines] = useLocal('vaccines', []);
   const [life, setLife] = useLocal('life', {});
   const [documents, setDocuments] = useLocal('documents', []);
+  const [sosLog, setSosLog] = useLocal('sosLog', []);
   const [lifeGoals, setLifeGoals] = useLocal('lifeGoals', { water: 2000, steps: 8000, activity: 30, sleep: 7 });
   const [appts, setAppts] = useLocal('appts', []);
   const [contacts, setContacts] = useLocal('contacts', []);
@@ -744,7 +745,52 @@ export default function App({ session }) {
             <span className="w-36 h-36 rounded-full bg-white text-red-600 text-4xl font-extrabold flex items-center justify-center shadow-xl">SOS</span>
           </a>
         </div>
-        <a href="tel:123" className="mx-5 mt-6 flex items-center justify-center gap-2 rounded-xl bg-white py-3 font-bold text-red-600"><Phone className="w-5 h-5" /> {tr('Call ambulance 123', 'اتصل بالإسعاف 123')}</a>
+        <a href="tel:123" onClick={() => setSosLog([{ id: Date.now(), at: new Date().toISOString(), kind: 'ambulance', who: '123', cancelled: false }, ...sosLog].slice(0, 30))} className="mx-5 mt-6 flex items-center justify-center gap-2 rounded-xl bg-white py-3 font-bold text-red-600"><Phone className="w-5 h-5" /> {tr('Call ambulance 123', 'اتصل بالإسعاف 123')}</a>
+
+        <div className="mx-5 mt-3 grid grid-cols-2 gap-2">
+          <button onClick={() => {
+            if (!navigator.geolocation) return say(tr('This device cannot share a location.', 'الجهاز ده مش بيشارك الموقع.'));
+            say(tr('Getting your location…', 'بجيب موقعك…'));
+            navigator.geolocation.getCurrentPosition((pos) => {
+              const { latitude, longitude } = pos.coords;
+              const link = `https://maps.google.com/?q=${latitude},${longitude}`;
+              const msg = `${tr('I need help.', 'محتاج مساعدة.')} ${tr('My location', 'موقعي')}: ${link}`;
+              setSosLog([{ id: Date.now(), at: new Date().toISOString(), kind: 'location', who: contacts[0]?.name || '', link, cancelled: false }, ...sosLog].slice(0, 30));
+              if (navigator.share) navigator.share({ text: msg }).catch(() => {});
+              else if (contacts[0]) window.open(`https://wa.me/${contacts[0].phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+              else { navigator.clipboard?.writeText(msg); say(tr('Location copied. Send it to someone you trust.', 'الموقع اتنسخ. ابعته لحد تثق فيه.')); }
+            }, () => say(tr('Could not read the location. Turn on location and try again.', 'مقدرتش أجيب الموقع. شغّل الموقع وجرب تاني.')), { timeout: 10000 });
+          }} className="rounded-xl bg-white/15 py-3 text-sm font-semibold ring-1 ring-white/40 flex items-center justify-center gap-2"><MapPin className="w-4 h-4" /> {tr('Send my location', 'ابعت موقعي')}</button>
+          <button onClick={() => setSosLog([{ id: Date.now(), at: new Date().toISOString(), kind: 'help', who: contacts[0]?.name || '', cancelled: false }, ...sosLog].slice(0, 30))} className="rounded-xl bg-white/15 py-3 text-sm font-semibold ring-1 ring-white/40 flex items-center justify-center gap-2"><Bell className="w-4 h-4" /> {tr('I asked for help', 'طلبت مساعدة')}</button>
+        </div>
+
+        <div className="mx-5 mt-3 rounded-2xl bg-white p-4 text-slate-800">
+          <p className="font-semibold">{tr('Medical card', 'البطاقة الطبية')}</p>
+          <p className="mt-1 text-xs text-slate-500">{tr('Shows even without internet, so anyone helping you can read it.', 'بتظهر من غير نت كمان، فأي حد بيساعدك يقدر يقراها.')}</p>
+          <div className="mt-2 space-y-1 text-sm">
+            <p><span className="text-slate-500">{tr('Name', 'الاسم')}: </span><span className="font-medium">{activeProfile()?.name || user?.name || '—'}</span></p>
+            <p><span className="text-slate-500">{tr('Blood type', 'فصيلة الدم')}: </span><span className="font-medium">{profile.blood || '—'}</span></p>
+            <p><span className="text-slate-500">{tr('Chronic conditions', 'الأمراض المزمنة')}: </span><span className="font-medium">{profile.conditions || '—'}</span></p>
+            <p><span className="text-slate-500">{tr('Allergies', 'الحساسية')}: </span><span className="font-medium">{profile.allergies || '—'}</span></p>
+            <p><span className="text-slate-500">{tr('Current medicines', 'الأدوية الحالية')}: </span><span className="font-medium">{sorted.map((m) => `${m.name} ${m.dosage}`).join(' · ') || '—'}</span></p>
+          </div>
+        </div>
+
+        {sosLog.length > 0 && (
+          <div className="mx-5 mt-3 rounded-2xl bg-white p-4 text-slate-800">
+            <p className="font-semibold">{tr('Help requests', 'طلبات المساعدة')}</p>
+            {sosLog.slice(0, 5).map((e) => (
+              <div key={e.id} className="flex items-center gap-2 border-b border-slate-100 py-2 text-sm last:border-0">
+                <div className="min-w-0 flex-1">
+                  <p className={e.cancelled ? 'text-slate-400 line-through' : 'font-medium'}>{e.kind === 'ambulance' ? tr('Called 123', 'اتصل بـ ١٢٣') : e.kind === 'location' ? tr('Sent a location', 'بعت الموقع') : tr('Asked for help', 'طلب مساعدة')}{e.who ? ` · ${e.who}` : ''}</p>
+                  <p className="text-xs text-slate-500">{new Date(e.at).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' })}{e.cancelled ? ` · ${tr('cancelled', 'اتلغى')}` : ''}</p>
+                </div>
+                {!e.cancelled && <button onClick={() => setSosLog(sosLog.map((x) => (x.id === e.id ? { ...x, cancelled: true } : x)))} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{tr('Cancel', 'إلغاء')}</button>}
+              </div>
+            ))}
+            <p className="mt-2 text-[11px] text-slate-400">{tr('Calling and the medical card work without internet. Sending a location needs a connection and your permission.', 'المكالمة والبطاقة الطبية شغالين من غير نت. إرسال الموقع محتاج نت وإذن منك.')}</p>
+          </div>
+        )}
         <div className="mx-5 mt-8 rounded-2xl bg-white p-4 text-slate-800">
           <p className="font-semibold mb-2">{tr("Emergency Contacts")}</p>
           {contacts.map((c) => (
