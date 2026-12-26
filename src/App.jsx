@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
   Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
-  Thermometer, HeartPulse, Stethoscope, FlaskConical, Clock, X,
+  Thermometer, HeartPulse, Stethoscope, FlaskConical, Clock, X, ScanLine,
 } from 'lucide-react';
 import { TEAL, Field, Top } from './ui.jsx';
 import { getTheme, setTheme } from './theme.js';
@@ -16,6 +16,7 @@ import Labs from './Labs.jsx';
 import Adherence from './Adherence.jsx';
 import Releases, { VERSION } from './Releases.jsx';
 import CarePlan, { planSummary, dueOn, isDone as planDone, today as planToday } from './CarePlan.jsx';
+import Scan from './Scan.jsx';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
 import { signUp, logIn, logOut } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
@@ -464,7 +465,10 @@ export default function App({ session }) {
             </div>
           ))}
         </div>
-        <div className="px-5 mt-4"><button onClick={() => go('addMed')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Bell className="w-5 h-5" /> {tr("Add Reminder")}</button></div>
+        <div className="px-5 mt-4 space-y-2">
+          <button onClick={() => go('scan')} className="w-full rounded-xl border border-teal-600 py-3 font-semibold text-teal-700 flex items-center justify-center gap-2"><ScanLine className="w-5 h-5" /> {tr('Scan a medicine box', 'امسح علبة دوا')}</button>
+          <button onClick={() => go('addMed')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Bell className="w-5 h-5" /> {tr("Add Reminder")}</button>
+        </div>
       </div>
     );
   }
@@ -531,6 +535,15 @@ export default function App({ session }) {
 
   if (screen === 'report') body = (
     <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} plan={plan} onBack={() => go('metrics')} say={say} />
+  );
+
+  if (screen === 'scan') body = (
+    <Scan
+      record={record}
+      onBack={() => { setTab('All'); go('meds'); }}
+      say={say}
+      onAdd={(m) => setMeds((cur) => [...cur, { id: Date.now(), name: m.name, dosage: m.dosage, note: m.note, freq: m.freq, time: m.time, done: {}, scanned: m.scanned }])}
+    />
   );
 
   if (screen === 'plan') body = <CarePlan items={plan} setItems={setPlan} onBack={() => go('home')} say={say} />;

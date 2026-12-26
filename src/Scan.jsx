@@ -1,0 +1,144 @@
+// مسح دوا بالكاميرا: صورة العلبة → قراءة الاسم والمادة الفعالة والتركيز والشكل والشركة
+// → مراجعة وتعديل → حفظ في الأدوية. مفيش حاجة بتتحفظ من غير تأكيد.
+import { tr } from './i18n.js';
+import React, { useState } from 'react';
+import { Camera, ScanLine, Check, X, AlertTriangle, Plus } from 'lucide-react';
+import { TEAL, Field, Top } from './ui.jsx';
+import { askAI, prepareFile, toPayload } from './ai.js';
+
+const FORMS = ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops', 'Inhaler', 'Suppository', 'Sachet'];
+const FORMS_AR = { Tablet: 'أقراص', Capsule: 'كبسولات', Syrup: 'شراب', Injection: 'حقن', Cream: 'كريم', Drops: 'قطرة', Inhaler: 'بخاخ', Suppository: 'لبوس', Sachet: 'أكياس' };
+
+export default function Scan({ record, onAdd, onBack, say }) {
+  const [photo, setPhoto] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [saved, setSaved] = useState(false);
+
+  const pick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = await prepareFile(file);
+      setPhoto(data);
+      setDraft(null);
+      setSaved(false);
+    } catch (err) { say(err.message); }
+  };
+
+  const scan = async () => {
+    if (!photo) return say(tr('Take a photo of the box first.', 'صوّر العلبة الأول.'));
+    if (!window.confirm(tr('The photo and your recorded allergies and medicines will be sent to an external AI service to be read. On the free tier the provider may use them to improve its products. Continue?', 'الصورة والحساسية والأدوية المسجلة عندك هيتبعتوا لخدمة ذكاء اصطناعي خارجية عشان تتقرا، وفي الباقة المجانية ممكن مقدم الخدمة يستخدمها في تحسين منتجاته. تكمل؟'))) return;
+    setBusy(true);
+    try {
+      const { medicine } = await askAI({ task: 'scan', file: toPayload(photo), record });
+      setDraft({
+        name: medicine.name || '',
+        activeIngredient: medicine.activeIngredient || '',
+        strength: medicine.strength || '',
+        form: medicine.form || '',
+        manufacturer: medicine.manufacturer || '',
+        barcode: medicine.barcode || '',
+        unclear: !!medicine.unclear,
+        warnings: Array.isArray(medicine.warnings) ? medicine.warnings : [],
+        time: '09:00',
+        freq: 'Daily',
+      });
+    } catch (err) { say(err.message); }
+    setBusy(false);
+  };
+
+  const add = () => {
+    if (!draft.name.trim()) return say(tr('Write the medicine name.', 'اكتب اسم الدوا.'));
+    onAdd({
+      name: draft.name.trim(),
+      dosage: [draft.strength, draft.activeIngredient].filter(Boolean).join(' · ') || tr('1 Tablet', 'قرص'),
+      note: [draft.activeIngredient, draft.manufacturer, draft.form].filter(Boolean).join(' · '),
+      freq: draft.freq,
+      time: draft.time || '09:00',
+      scanned: { activeIngredient: draft.activeIngredient, strength: draft.strength, form: draft.form, manufacturer: draft.manufacturer, barcode: draft.barcode },
+    });
+    setSaved(true);
+    say(tr('Added to your medicines', 'اتضاف لأدويتك'));
+  };
+
+  const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
+
+  return (
+    <div className="pb-10">
+      <Top title="Scan a medicine" onBack={onBack} />
+      <div className="px-5 space-y-3 md:max-w-lg md:mx-auto">
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <p className="text-sm text-slate-600">{tr('Photograph the front of the box, where the name and the strength are printed.', 'صوّر وش العلبة اللي مكتوب عليه الاسم والتركيز.')}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700">
+              <Camera className="w-4 h-4 text-teal-600" /> {photo ? tr('Change the photo', 'غيّر الصورة') : tr('Take a photo', 'صوّر العلبة')}
+              <input type="file" accept="image/*" capture="environment" onChange={pick} className="sr-only" />
+            </label>
+            <button onClick={scan} disabled={busy || !photo} className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold disabled:opacity-50 ${TEAL}`}>
+              <ScanLine className="w-4 h-4" /> {busy ? tr('Reading…', 'بقرا…') : tr('Read the box', 'اقرا العلبة')}
+            </button>
+          </div>
+          {photo && <img src={photo} alt={tr('Medicine box', 'علبة الدوا')} className="mt-3 max-h-56 rounded-xl object-contain" />}
+          <p className="mt-2 text-[11px] text-slate-400">{tr('Nothing is saved until you confirm it below.', 'مفيش حاجة بتتحفظ غير لما تأكد تحت.')}</p>
+        </div>
+
+        {draft && (
+          <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="font-semibold text-slate-800">{tr('What it read', 'اللي اتقرا')}</p>
+              {draft.unclear && <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800"><AlertTriangle className="w-3 h-3" /> {tr('Partly unclear', 'جزء مش واضح')}</span>}
+            </div>
+            <Field label="Medicine name" value={draft.name} onChange={(e) => set({ name: e.target.value })} dir="auto" />
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Active ingredient" value={draft.activeIngredient} onChange={(e) => set({ activeIngredient: e.target.value })} dir="auto" />
+              <Field label="Strength" value={draft.strength} onChange={(e) => set({ strength: e.target.value })} dir="auto" placeholder="500 mg" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-sm text-slate-600">{tr('Form', 'الشكل')}</span>
+                <select value={draft.form} onChange={(e) => set({ form: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-teal-500">
+                  <option value="">—</option>
+                  {FORMS.map((f) => <option key={f} value={f}>{tr(f, FORMS_AR[f])}</option>)}
+                </select>
+              </label>
+              <Field label="Manufacturer" value={draft.manufacturer} onChange={(e) => set({ manufacturer: e.target.value })} dir="auto" />
+            </div>
+            <Field label="Barcode (if printed)" value={draft.barcode} onChange={(e) => set({ barcode: e.target.value })} dir="ltr" inputMode="numeric" />
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Reminder time" type="time" value={draft.time} onChange={(e) => set({ time: e.target.value })} />
+              <label className="block">
+                <span className="text-sm text-slate-600">{tr('Repeat', 'التكرار')}</span>
+                <select value={draft.freq} onChange={(e) => set({ freq: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-teal-500">
+                  {[['Daily', 'Daily', 'كل يوم'], ['Weekly', 'Weekly', 'أسبوعي'], ['As needed', 'As needed', 'عند الحاجة']].map(([v, en, ar]) => <option key={v} value={v}>{tr(en, ar)}</option>)}
+                </select>
+              </label>
+            </div>
+            {draft.warnings?.length > 0 && (
+              <div role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="flex items-center gap-1 font-semibold"><AlertTriangle className="w-4 h-4" /> {tr('Worth checking with the pharmacist', 'يفضل تراجع الصيدلي')}</p>
+                <ul className="mt-1 list-disc space-y-0.5 ps-5 text-xs">
+                  {draft.warnings.map((w, i) => <li key={i} dir="auto">{w}</li>)}
+                </ul>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <button onClick={add} disabled={saved} className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-3 font-semibold disabled:opacity-60 ${TEAL}`}><Check className="w-5 h-5" /> {saved ? tr('Added', 'اتضاف') : tr('Confirm and add', 'أكد وضيف')}</button>
+              <button onClick={() => { setDraft(null); setSaved(false); }} className="rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600"><X className="w-4 h-4" /></button>
+            </div>
+            <p className="text-[11px] text-slate-400">{tr('Check the name and strength against the box before you add it. CareMate is not a pharmacist.', 'راجع الاسم والتركيز على العلبة قبل ما تضيفه. CareMate مش صيدلي.')}</p>
+          </div>
+        )}
+
+        {saved && (
+          <div className="rounded-2xl bg-teal-50 p-4 text-sm text-teal-900 shadow-sm">
+            <p className="font-semibold">{tr('Saved to your medicines', 'اتحفظ في أدويتك')}</p>
+            <p className="mt-1 text-xs">{tr('It now appears in Medications with its reminder time, and in your adherence record.', 'بقى ظاهر في الأدوية بموعد التذكير، وفي سجل الالتزام.')}</p>
+            <button onClick={onBack} className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 font-semibold ${TEAL}`}><Plus className="w-4 h-4" /> {tr('Back to medications', 'رجوع للأدوية')}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
