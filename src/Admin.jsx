@@ -88,7 +88,7 @@ export default function Admin({ onBack, say }) {
   const s = state;
   return (
     <div className="pb-10">
-      <Top title="Admin dashboard" onBack={onBack} right={<button onClick={stepDown} aria-label={tr('Step down', 'إلغاء التفعيل')} className="rounded-full bg-white p-2 shadow-sm ring-1 ring-slate-200"><LogOut className="h-4 w-4 text-slate-600" /></button>} />
+      <Top title="Admin dashboard" onBack={onBack} right={s.viaEnv ? null : <button onClick={stepDown} aria-label={tr('Step down', 'إلغاء التفعيل')} className="rounded-full bg-white p-2 shadow-sm ring-1 ring-slate-200"><LogOut className="h-4 w-4 text-slate-600" /></button>} />
       <div className="space-y-3 px-5">
         <div className="grid grid-cols-2 gap-3">
           <Stat icon={Users} label={tr('Accounts', 'الحسابات')} value={s.accounts.total} sub={`${s.accounts.newThisWeek} ${tr('new this week', 'جديد الأسبوع ده')}`} />
@@ -140,7 +140,12 @@ export default function Admin({ onBack, say }) {
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="flex items-center gap-2 text-sm text-slate-600"><Activity className="h-4 w-4 text-teal-600" /> {tr('This dashboard is read-only. Every activation and every step down is recorded in the account activity log.', 'اللوحة دي للقراءة بس. كل تفعيل أو إلغاء بيتسجل في سجل التغييرات بتاع الحساب.')}</p>
         </div>
-        <button onClick={stepDown} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${confirming ? 'bg-red-600 text-white' : 'border border-red-200 text-red-600'}`}><Ban className="h-4 w-4" /> {confirming ? tr('Tap again to remove it', 'دوس تاني عشان تشيله') : tr('Remove admin access from this account', 'شيل دخول المسؤول من الحساب ده')}</button>
+        <button onClick={stepDown} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${s.viaEnv ? 'hidden' : confirming ? 'bg-red-600 text-white' : 'border border-red-200 text-red-600'}`}><Ban className="h-4 w-4" /> {confirming ? tr('Tap again to remove it', 'دوس تاني عشان تشيله') : tr('Remove admin access from this account', 'شيل دخول المسؤول من الحساب ده')}</button>
+        {s.viaEnv && (
+          <div className="rounded-2xl bg-white p-4 shadow-sm">
+            <p className="flex items-center gap-2 text-sm text-slate-600"><KeyRound className="h-4 w-4 text-teal-600" /> {tr('This account is the owner because ADMIN_EMAILS is set on the server. Removing admin from the app does not turn it off; change that setting instead.', 'الحساب ده صاحب التطبيق لأن ADMIN_EMAILS متحدد على السيرفر. شيل الدخول من جوه التطبيق مش بيقفّله؛ غيّر الإعداد ده بدله.')}</p>
+          </div>
+        )}
       </div>
     </div>
   );

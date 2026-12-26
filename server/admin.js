@@ -85,9 +85,11 @@ export async function handleAdmin(req, res) {
     const admin = await isAdmin(user);
     const used = (await get(USED)) || [];
 
+    const viaEnv = envEmails().includes(String(user.email || '').toLowerCase());
+
     if (req.method === 'GET') {
       if (!admin) return send(res, 200, { admin: false, setupAvailable: used.length < SETUP_HASHES.length });
-      return send(res, 200, { admin: true, ...(await stats()) });
+      return send(res, 200, { admin: true, viaEnv, ...(await stats()) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'bad_request' });
     if (!String(req.headers['content-type'] || '').startsWith('application/json')) return send(res, 415, { error: 'bad_request' });
@@ -111,8 +113,11 @@ export async function handleAdmin(req, res) {
     if (action === 'stepdown') {
       const list = (await get(ADMINS)) || [];
       await set(ADMINS, list.filter((id) => id !== user.id));
-      await logEvent(user.id, 'admin.stepdown', {});
-      return send(res, 200, { admin: false, setupAvailable: ((await get(USED)) || []).length < SETUP_HASHES.length });
+      await logEvent(user.id, 'admin.stepdown', { viaEnv });
+      // لو الإيميل متثبت في ADMIN_EMAILS، الحساب بيفضل صاحب التطبيق بعد الإلغاء،
+      // فبنقول ده للتطبيق بدل ما الزرار يبان كأنه ماعملش حاجة.
+      if (viaEnv) return send(res, 200, { admin: true, viaEnv: true });
+      return send(res, 200, { admin: false, viaEnv: false, setupAvailable: ((await get(USED)) || []).length < SETUP_HASHES.length });
     }
 
     return send(res, 400, { error: 'bad_request' });
