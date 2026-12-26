@@ -21,7 +21,7 @@ const fmtTime = (t) => {
 
 const RANGES = [[7, 'Last 7 days', 'آخر ٧ أيام'], [30, 'Last 30 days', 'آخر ٣٠ يوم'], [90, 'Last 3 months', 'آخر ٣ شهور']];
 
-export default function Reports({ user, profile, meds = [], vitals = {}, symptoms = [], appts = [], rx = [], onBack, say }) {
+export default function Reports({ user, profile, meds = [], vitals = {}, symptoms = [], appts = [], rx = [], labs = [], onBack, say }) {
   const [range, setRange] = useState(30);
   const [custom, setCustom] = useState({ from: back(30), to: today() });
   const [preview, setPreview] = useState(false);
@@ -34,6 +34,8 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
   const medsInRange = symptoms.filter((s) => inRange(s.date));
   const apptsInRange = appts.filter((a) => inRange(a.date)).sort((a, b) => a.date.localeCompare(b.date));
   const rxInRange = rx.filter((r) => inRange(r.date));
+  const labInRange = labs.filter((l) => l.kind !== 'imaging' && inRange(l.date)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const scansInRange = labs.filter((l) => l.kind === 'imaging' && inRange(l.date)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   // الالتزام: كل يوم في الفترة، كل دوا يومي أو أسبوعي = جرعة مطلوبة
   const days = [];
@@ -206,6 +208,34 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
                   </li>
                 ))}
               </ul>
+            )}
+          </div>
+
+          <div className="avoid-break">
+            <H>{tr('Lab results', 'نتائج التحاليل')}</H>
+            {labInRange.length === 0 ? <p className="text-sm text-slate-500">{tr('No lab results in this period.', 'مفيش تحاليل في الفترة دي.')}</p> : (
+              <table className="w-full text-sm text-slate-800">
+                <thead><tr className="border-b border-slate-200 text-xs text-slate-500"><th className="py-1 text-start">{tr('Test', 'التحليل')}</th><th className="text-start">{tr('Result', 'النتيجة')}</th><th className="text-start">{tr('Reference', 'المعدل')}</th><th className="text-start">{tr('Date', 'التاريخ')}</th></tr></thead>
+                <tbody>
+                  {labInRange.map((l) => {
+                    const v = Number(l.value);
+                    const lo = l.refLow === '' ? null : Number(l.refLow);
+                    const hi = l.refHigh === '' ? null : Number(l.refHigh);
+                    const out = (lo !== null && v < lo) || (hi !== null && v > hi);
+                    return (
+                      <tr key={l.id} className="border-b border-slate-100">
+                        <td className="py-1" dir="auto">{l.name}</td>
+                        <td className={out ? 'font-bold text-red-700' : ''}>{l.value} {l.unit}{out ? tr(' (out of range)', ' (خارج المعدل)') : ''}</td>
+                        <td>{lo === null ? '—' : lo} – {hi === null ? '—' : hi}</td>
+                        <td>{l.date}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            {scansInRange.length > 0 && (
+              <p className="mt-2 text-sm text-slate-800"><span className="font-semibold">{tr('Imaging', 'الأشعة')}: </span>{scansInRange.map((s) => `${s.name} (${s.date})`).join(' · ')}</p>
             )}
           </div>
 

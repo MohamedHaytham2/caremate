@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
   Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
-  Thermometer, HeartPulse, Stethoscope,
+  Thermometer, HeartPulse, Stethoscope, FlaskConical,
 } from 'lucide-react';
 import { TEAL, Field, Top } from './ui.jsx';
 import { getTheme, setTheme } from './theme.js';
@@ -12,6 +12,7 @@ import History, { byDate } from './History.jsx';
 import Assistant from './Assistant.jsx';
 import Symptoms from './Symptoms.jsx';
 import Reports from './Reports.jsx';
+import Labs from './Labs.jsx';
 import { signUp, logIn, logOut } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
 
@@ -68,6 +69,7 @@ export default function App({ session }) {
   const [appts, setAppts] = useLocal('appts', []);
   const [contacts, setContacts] = useLocal('contacts', []);
   const [symptoms, setSymptoms] = useLocal('symptoms', []);
+  const [labs, setLabs] = useLocal('labs', []);
   const [toast, setToast] = useState('');
   const [auth, setAuth] = useState({ name: '', email: '', password: '', confirm: '' });
   const [busyAuth, setBusyAuth] = useState(false);
@@ -190,7 +192,7 @@ export default function App({ session }) {
     if (syncTimer.current) clearTimeout(syncTimer.current);
     syncTimer.current = setTimeout(() => { pushRemote().catch(() => {}); }, 1500);
     return () => clearTimeout(syncTimer.current);
-  }, [meds, bp, sugar, temp, pulse, appts, contacts, symptoms, profile, rx, chat, session?.state]);
+  }, [meds, bp, sugar, temp, pulse, appts, contacts, symptoms, labs, profile, rx, chat, session?.state]);
 
   useEffect(() => {
     const online = () => { pushRemote().catch(() => {}); };
@@ -212,6 +214,8 @@ export default function App({ session }) {
     sugarReadings: vals(sugar),
     temperatureReadings: vals(temp),
     pulseReadings: vals(pulse),
+    labResults: labs.filter((l) => l.kind !== 'imaging').slice(-20).map(({ name, value, unit, refLow, refHigh, date }) => ({ name, value, unit, refLow, refHigh, date })),
+    scans: labs.filter((l) => l.kind === 'imaging').slice(-10).map(({ name, date, place, notes }) => ({ name, date, place, notes })),
     recentSymptoms: [...symptoms].sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`)).slice(0, 10).map(({ date, time, symptom, name, severity, regions, duration, durationUnit, notes }) => ({ date, time, symptom: symptom === 'other' ? name : symptom, severity, regions, duration: duration === '' ? null : `${duration} ${durationUnit}`, notes })),
   };
   const addFromRx = (found) => setMeds((cur) => [...cur, ...found.map((m, i) => ({ id: Date.now() + i, name: m.name.trim(), dosage: m.dosage || '1 Tablet', note: m.instructions || '', freq: 'Daily', time: m.time, done: {} }))]);
@@ -315,6 +319,7 @@ export default function App({ session }) {
           <button onClick={() => go('history')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><ClipboardList className="text-teal-600" /> {tr("Medical History")}</button>
           <button onClick={() => go('symptoms')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Stethoscope className="text-teal-600" /> {tr("Daily Symptoms", "الأعراض اليومية")}</button>
           <button onClick={() => go('report')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><FileText className="text-teal-600" /> {tr("Health Report", "التقرير الصحي")}</button>
+          <button onClick={() => go('labs')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><FlaskConical className="text-teal-600" /> {tr("Labs & Imaging", "التحاليل والأشعة")}</button>
           <button onClick={() => go('appts')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Calendar className="text-teal-600" /> {tr("Appointments")}</button>
           <button onClick={() => go('sos')} className="col-span-2 md:col-span-1 rounded-xl bg-red-600 text-white p-4 shadow-sm font-semibold flex items-center justify-center gap-2"><Phone /> {tr("Emergency")}</button>
         </div>
@@ -473,8 +478,10 @@ export default function App({ session }) {
   }
 
   if (screen === 'report') body = (
-    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} onBack={() => go('metrics')} say={say} />
+    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} onBack={() => go('metrics')} say={say} />
   );
+
+  if (screen === 'labs') body = <Labs list={labs} setList={setLabs} onBack={() => go('home')} say={say} />;
 
   if (screen === 'symptoms') body = <Symptoms list={symptoms} setList={setSymptoms} onBack={() => go('home')} say={say} />;
 
