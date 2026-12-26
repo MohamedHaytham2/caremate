@@ -4,9 +4,19 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.8';
+export const VERSION = '1.9';
 
 export const RELEASES = [
+  {
+    v: '1.9',
+    date: '2026-12-26',
+    title: ['A health library in Arabic, with its source named', 'مكتبة صحة بالعربي، ومصدرها مكتوب'],
+    items: [
+      ['A health library inside the app: blood pressure, diabetes, weight, depression, asthma and anaemia, written in plain Arabic from the World Health Organization\'s own Arabic fact sheets', 'مكتبة صحة جوه التطبيق: الضغط والسكري والوزن والاكتئاب والربو وفقر الدم، مكتوبة بعربي بسيط من صفحات منظمة الصحة العالمية بالعربي'],
+      ['Every topic says where it came from, links to the WHO page it was summarised from, and names the licence, and the whole library opens without internet', 'كل موضوع مكتوب فيه مصدره، وفيه لينك صفحة منظمة الصحة العالمية اللي اتلخّص منها، والرخصة مذكورة، والمكتبة كلها بتفتح من غير إنترنت'],
+      ['Search by word (ضغط، سكر، وزن…) and a plain note on every topic that this is general information, not a diagnosis or a prescription', 'بحث بالكلمة (ضغط، سكر، وزن…) وتنبيه في كل موضوع إن دي معلومات عامة مش تشخيص ولا وصفة'],
+    ],
+  },
   {
     v: '1.8',
     date: '2026-12-26',

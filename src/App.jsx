@@ -31,6 +31,7 @@ import Journey from './Journey.jsx';
 import Family from './Family.jsx';
 import Vaccines from './Vaccines.jsx';
 import Lifestyle from './Lifestyle.jsx';
+import Library from './Library.jsx';
 import Documents from './Documents.jsx';
 import Trends from './Trends.jsx';
 import { prefixFor, activeId, activeProfile, loadProfiles, setActive } from './family.js';
@@ -817,6 +818,8 @@ export default function App({ session }) {
 
   if (screen === 'plan') body = <CarePlan items={plan} setItems={setPlan} onBack={() => go('home')} say={say} />;
 
+  if (screen === 'library') body = <Library onBack={() => go('profile')} />;
+
   if (screen === 'releases') body = <Releases onBack={() => go('profile')} />;
 
   if (screen === 'adherence') body = <Adherence meds={sorted} onBack={() => go('meds')} onLog={logDose} />;
@@ -1079,7 +1082,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health library', 'library'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />
