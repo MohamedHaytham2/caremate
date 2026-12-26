@@ -2,7 +2,7 @@
 // → مراجعة وتعديل → حفظ في الأدوية. مفيش حاجة بتتحفظ من غير تأكيد.
 import { tr } from './i18n.js';
 import React, { useState } from 'react';
-import { Camera, ScanLine, Check, X, AlertTriangle, Plus } from 'lucide-react';
+import { Camera, ScanLine, Check, X, AlertTriangle, Plus, Search } from 'lucide-react';
 import { TEAL, Field, Top } from './ui.jsx';
 import { askAI, prepareFile, toPayload } from './ai.js';
 
@@ -14,6 +14,8 @@ export default function Scan({ record, onAdd, onBack, say }) {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(null);
   const [saved, setSaved] = useState(false);
+  const [term, setTerm] = useState('');
+  const [matches, setMatches] = useState(null);
 
   const pick = async (e) => {
     const file = e.target.files?.[0];
@@ -51,6 +53,28 @@ export default function Scan({ record, onAdd, onBack, say }) {
     setBusy(false);
   };
 
+  // بحث بالاسم في قاعدة الأدوية: شغال حتى لو قراءة الصور مش متاحة
+  const lookup = async () => {
+    if (term.trim().length < 3) return say(tr('Write at least three letters of the name.', 'اكتب ٣ حروف على الأقل من الاسم.'));
+    setBusy(true); setMatches(null);
+    try {
+      const { matches: found } = await askAI({ task: 'lookup', name: term.trim() });
+      if (!found?.length) say(tr('Nothing found with that name. Check the spelling on the box.', 'مفيش نتيجة بالاسم ده. راجع الكتابة على العلبة.'));
+      else setMatches(found);
+    } catch (err) { say(err.message); }
+    setBusy(false);
+  };
+
+  const pickMatch = (m) => {
+    setDraft({
+      name: m.name, activeIngredient: '', strength: '', form: '', manufacturer: '', barcode: '',
+      unclear: false, warnings: [], time: '09:00', freq: 'Daily',
+      check: { verified: true, source: 'RxNorm', rxcui: m.rxcui, ingredient: m.name, matched: m.name },
+      degraded: false,
+    });
+    setMatches(null);
+  };
+
   const add = () => {
     if (!draft.name.trim()) return say(tr('Write the medicine name.', 'اكتب اسم الدوا.'));
     onAdd({
@@ -83,7 +107,19 @@ export default function Scan({ record, onAdd, onBack, say }) {
             </button>
           </div>
           {photo && <img src={photo} alt={tr('Medicine box', 'علبة الدوا')} className="mt-3 max-h-56 rounded-xl object-contain" />}
-          <p className="mt-2 text-[11px] text-slate-400">{tr('Nothing is saved until you confirm it below.', 'مفيش حاجة بتتحفظ غير لما تأكد تحت.')}</p>
+          <p className="mt-2 text-[11px] text-slate-400">{tr('Nothing is saved until you confirm it below.', 'مفيش حاجة محفوظة غير لما تأكد تحت.')}</p>
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            <p className="text-sm text-slate-600">{tr('Or type the name on the box and look it up in the medicine database', 'أو اكتب الاسم اللي على العلبة ودوّر عليه في قاعدة الأدوية')}</p>
+            <div className="mt-2 flex gap-2">
+              <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={tr('Clavimox', 'كلافيموكس')} dir="auto" className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-500" />
+              <button onClick={lookup} disabled={busy} className="flex items-center gap-1 rounded-xl border border-teal-600 px-3 py-2.5 text-sm font-semibold text-teal-700 disabled:opacity-60"><Search className="w-4 h-4" /> {tr('Look up', 'دوّر')}</button>
+            </div>
+            {matches?.length > 0 && (
+              <div className="mt-2 space-y-1">
+                {matches.map((m) => <button key={m.rxcui} onClick={() => pickMatch(m)} className="w-full rounded-xl bg-slate-50 px-3 py-2 text-start text-sm text-slate-800">{m.name}</button>)}
+              </div>
+            )}
+          </div>
         </div>
 
         {draft && (

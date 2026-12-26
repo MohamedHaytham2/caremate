@@ -345,6 +345,19 @@ export async function handleAI(req, res) {
     if (!String(req.headers['content-type']).startsWith('application/json')) throw new HttpError(415, 'bad_request');
     if (limited(clientIp(req))) throw new HttpError(429, 'rate_limit');
     const body = await readBody(req);
+    // البحث بالاسم: من غير أي موديل، عشان يشتغل حتى لو حد القراءة خلص
+    if (body.task === 'lookup') {
+      const term = String(body.name || '').trim().slice(0, 80);
+      if (term.length < 3) throw new HttpError(400, 'bad_request');
+      const approx = await rx(`${RX}/approximateTerm.json?term=${encodeURIComponent(term)}&maxEntries=8`);
+      const cands = (approx?.approximateGroup?.candidate || []).filter((c) => Number(c.score || 0) >= 3).slice(0, 5);
+      const matches = [];
+      for (const c of cands) {
+        const props = await rx(`${RX}/rxcui/${c.rxcui}/properties.json`);
+        matches.push({ name: props?.properties?.name || c.name, rxcui: c.rxcui });
+      }
+      return send(200, { matches });
+    }
     const request = buildRequest(body);
     const refund = takeQuota(body.account, body.task);
     const { text, cut } = await callModel(request, body.task).catch(async (e) => {
