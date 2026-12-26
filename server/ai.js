@@ -360,6 +360,7 @@ export async function handleAI(req, res) {
         // بنقبل الاسم لو بادئته قريبة من اللي المستخدم كتبه، مش أي حاجة شبهه
         const flat = name.toLowerCase().replace(/[^a-z0-9]/g, '');
         if (!flat.startsWith(q.slice(0, Math.min(5, q.length))) && !flat.includes(q)) continue;
+        if (matches.some((m) => m.rxcui === c.rxcui || m.name === name)) continue;
         matches.push({ name, rxcui: c.rxcui });
         if (matches.length === 5) break;
       }
