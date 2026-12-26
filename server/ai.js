@@ -173,9 +173,12 @@ async function callModel(request, task) {
   const chain = [strong, lite, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'];
   const models = [...new Set((task === 'read' || task === 'scan' || task === 'interactions' || task === 'labscan') ? chain : [lite, strong, ...chain])];
   let res;
+  const deadline = Date.now() + 52000; // لازم نخلّص قبل ما Vercel يقفل الطلب
   for (const model of models) {
+    if (Date.now() > deadline) break;
     let attempt = 0;
     do {
+    try {
     res = await fetch(`${base}/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
@@ -188,18 +191,27 @@ async function callModel(request, task) {
           ...(task !== 'read' && task !== 'scan' && { thinkingConfig: { thinkingLevel: model === lite ? 'minimal' : 'low' } }),
         },
       }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(22000),
     });
+    } catch (err) {
+      // الموديل ما ردّش في الوقت: بننقل للي بعده بدل ما الطلب كله يفشل
+      console.warn(`${model} timeout`, err.name);
+      res = null;
+      if (attempt === 0 && Date.now() < deadline) { attempt += 1; continue; }
+      break;
+    }
       // 500/503 معناها مشغول: بنجرب نفس الموديل مرة كمان وبعدها ننقل للي بعده
-      if ((res.status === 500 || res.status === 503) && attempt === 0) { attempt += 1; await new Promise((r) => setTimeout(r, 500)); continue; }
+      if ((res.status === 500 || res.status === 503) && attempt === 0) { attempt += 1; await new Promise((r) => setTimeout(r, 400)); continue; }
       break;
     } while (true);
+    if (!res) continue;
     if (res.ok) break;
     // موديل مش موجود أو الطلب مش مناسب ليه: نكمل للي بعده
     if (res.status === 404 || res.status === 400) { console.warn(`${model} skipped (${res.status})`); continue; }
     if (res.status === 429) break;
     console.warn(`${model} busy (${res.status})`);
   }
+  if (!res) throw Object.assign(new HttpError(503, 'busy'), { detail: 'all models timed out' });
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 400);
     console.error('AI API error', res.status, detail);
