@@ -178,9 +178,10 @@ async function callModel(request, task) {
     console.warn(`${model} busy (${res.status})`);
   }
   if (!res.ok) {
-    console.error('AI API error', res.status, (await res.text()).slice(0, 500));
+    const detail = (await res.text()).slice(0, 400);
+    console.error('AI API error', res.status, detail);
     if (res.status === 429) throw new HttpError(429, 'quota'); // حد الباقة المجانية خلص
-    throw new HttpError(502, 'upstream');
+    throw Object.assign(new HttpError(502, 'upstream'), { detail: `${res.status} ${detail}` });
   }
   const out = await res.json();
   const answer = out.candidates?.[0];
@@ -256,6 +257,6 @@ export async function handleAI(req, res) {
     send(200, { prescription: JSON.parse(text) });
   } catch (e) {
     if (!e.status) console.error(e);
-    send(e.status || 502, { error: e.code && e.status ? e.code : 'upstream' });
+    send(e.status || 502, { error: e.code && e.status ? e.code : 'upstream', ...(e.detail ? { detail: e.detail } : {}) });
   }
 }
