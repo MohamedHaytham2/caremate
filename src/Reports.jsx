@@ -5,6 +5,7 @@ import { tr } from './i18n.js';
 import React, { useState } from 'react';
 import { FileText, Printer, Share2, Eye } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
+import { adherenceFor } from './adherence.js';
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => ymd(new Date());
@@ -37,20 +38,9 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
   const labInRange = labs.filter((l) => l.kind !== 'imaging' && inRange(l.date)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const scansInRange = labs.filter((l) => l.kind === 'imaging' && inRange(l.date)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
-  // الالتزام: كل يوم في الفترة، كل دوا يومي أو أسبوعي = جرعة مطلوبة
-  const days = [];
-  for (let d = new Date(from + 'T00:00:00'); ymd(d) <= to; d.setDate(d.getDate() + 1)) days.push(ymd(d));
-  const scheduled = meds.filter((m) => m.freq !== 'As needed');
-  let due = 0, taken = 0;
-  for (const day of days) {
-    const wd = new Date(day + 'T00:00:00').getDay();
-    for (const m of scheduled) {
-      if (m.freq === 'Weekly' && new Date(Number(m.id)).getDay() !== wd) continue;
-      due += 1;
-      if (m.done?.[day]) taken += 1;
-    }
-  }
-  const adherence = due ? Math.round((taken / due) * 100) : null;
+  const adh = adherenceFor(meds, from, to);
+  const adherence = adh.pct;
+  const taken = adh.taken, due = adh.due;
 
   const vitalSections = [
     ['Systolic BP', 'ضغط الدم الانقباضي', 'mmHg', vitals.bp],
@@ -166,8 +156,9 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
                 <tbody>{meds.map((m) => <tr key={m.id} className="border-b border-slate-100"><td className="py-1" dir="auto">{m.name}</td><td dir="auto">{m.dosage}</td><td>{tr(m.freq, { Daily: 'كل يوم', Weekly: 'أسبوعي', 'As needed': 'عند الحاجة' }[m.freq] || m.freq)} · {fmtTime(m.time)}</td></tr>)}</tbody>
               </table>
             )}
-            {adherence !== null && (
-              <p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm text-slate-800">{tr('Adherence in this period', 'الالتزام في الفترة دي')}: <span className="font-bold">{adherence}%</span> ({taken}/{due})</p>
+            {adherence !== null && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm text-slate-800">{tr('Adherence in this period', 'الالتزام في الفترة دي')}: <span className="font-bold">{adherence}%</span> ({taken}/{due})</p>}
+            {adh.per.some((x) => x.pct !== null) && (
+              <p className="mt-1 text-xs text-slate-700">{adh.per.filter((x) => x.pct !== null).map((x) => `${x.name} ${x.pct}%`).join(' · ')}</p>
             )}
           </div>
 

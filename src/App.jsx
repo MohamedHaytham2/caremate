@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
   Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
-  Thermometer, HeartPulse, Stethoscope, FlaskConical,
+  Thermometer, HeartPulse, Stethoscope, FlaskConical, Clock, X,
 } from 'lucide-react';
 import { TEAL, Field, Top } from './ui.jsx';
 import { getTheme, setTheme } from './theme.js';
@@ -13,6 +13,8 @@ import Assistant from './Assistant.jsx';
 import Symptoms from './Symptoms.jsx';
 import Reports from './Reports.jsx';
 import Labs from './Labs.jsx';
+import Adherence from './Adherence.jsx';
+import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
 import { signUp, logIn, logOut } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
 
@@ -83,6 +85,7 @@ export default function App({ session }) {
   const [chat, setChat] = useLocal('chat', []);
   const [ask, setAsk] = useState('');
   const [question, setQuestion] = useState('');
+  const [skipFor, setSkipFor] = useState(null);
 
   // إشعارات الأدوية: بتشتغل طول ما التطبيق مفتوح
   const [perm, setPerm] = useState(() => (window.Notification ? Notification.permission : 'unsupported'));
@@ -155,6 +158,19 @@ export default function App({ session }) {
   const go = (s) => { setForm({}); setScreen(s); };
   const isDone = (m, d = today()) => !!m.done[d];
   const toggle = (id, d) => setMeds(meds.map((m) => m.id === id ? { ...m, done: { ...m.done, [d]: !m.done[d] } } : m));
+  // تسجيل الجرعة: اتاخدت / اتأجلت / مترفضة (مع سبب)
+  const logDose = (m, day, status, reason) => {
+    if (!m) return;
+    if (status === 'skipped' && !reason) { setSkipFor({ id: m.id, day }); return; }
+    const now = new Date();
+    const at = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    setMeds((cur) => cur.map((x) => (x.id !== m.id ? x : {
+      ...x,
+      log: { ...(x.log || {}), [day]: { status, at, reason: reason || '' } },
+      done: { ...(x.done || {}), [day]: status === 'taken' },
+    })));
+    say(status === 'taken' ? 'Marked as taken' : status === 'snoozed' ? 'Snoozed for later' : 'Skipped and saved');
+  };
   const sorted = [...meds].sort((a, b) => a.time.localeCompare(b.time));
 
   const signIn = async (e, signup) => {
@@ -216,6 +232,7 @@ export default function App({ session }) {
     pulseReadings: vals(pulse),
     labResults: labs.filter((l) => l.kind !== 'imaging').slice(-20).map(({ name, value, unit, refLow, refHigh, date }) => ({ name, value, unit, refLow, refHigh, date })),
     scans: labs.filter((l) => l.kind === 'imaging').slice(-10).map(({ name, date, place, notes }) => ({ name, date, place, notes })),
+    adherence: (() => { const a = adherenceFor(meds, todayStr().slice(0, 8) + '01', todayStr()); return { thisMonthPct: a.pct, perMedication: a.per.map((p) => ({ name: p.name, pct: p.pct, missed: p.missed, skipped: p.skipped })) }; })(),
     recentSymptoms: [...symptoms].sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`)).slice(0, 10).map(({ date, time, symptom, name, severity, regions, duration, durationUnit, notes }) => ({ date, time, symptom: symptom === 'other' ? name : symptom, severity, regions, duration: duration === '' ? null : `${duration} ${durationUnit}`, notes })),
   };
   const addFromRx = (found) => setMeds((cur) => [...cur, ...found.map((m, i) => ({ id: Date.now() + i, name: m.name.trim(), dosage: m.dosage || '1 Tablet', note: m.instructions || '', freq: 'Daily', time: m.time, done: {} }))]);
@@ -320,6 +337,7 @@ export default function App({ session }) {
           <button onClick={() => go('symptoms')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Stethoscope className="text-teal-600" /> {tr("Daily Symptoms", "الأعراض اليومية")}</button>
           <button onClick={() => go('report')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><FileText className="text-teal-600" /> {tr("Health Report", "التقرير الصحي")}</button>
           <button onClick={() => go('labs')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><FlaskConical className="text-teal-600" /> {tr("Labs & Imaging", "التحاليل والأشعة")}</button>
+          <button onClick={() => go('adherence')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Activity className="text-teal-600" /> {tr("Adherence", "الالتزام بالأدوية")}</button>
           <button onClick={() => go('appts')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Calendar className="text-teal-600" /> {tr("Appointments")}</button>
           <button onClick={() => go('sos')} className="col-span-2 md:col-span-1 rounded-xl bg-red-600 text-white p-4 shadow-sm font-semibold flex items-center justify-center gap-2"><Phone /> {tr("Emergency")}</button>
         </div>
@@ -408,7 +426,11 @@ export default function App({ session }) {
               <span className="w-16 text-sm font-semibold text-slate-700">{fmt12(m.time)}</span>
               <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note}</p>
                 {m.freq !== 'As needed' && <a href={calendarLink(m)} target="_blank" rel="noreferrer" className="text-xs font-semibold text-teal-700">{tr('Add to Google Calendar', 'ضيفه لتقويم جوجل')}</a>}</div>
-              <button onClick={() => toggle(m.id, date)} aria-label="Mark taken" className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${isDone(m, date) ? 'bg-teal-600 border-teal-600' : 'border-slate-300'}`}>{isDone(m, date) && <Check className="w-4 h-4 text-white" />}</button>
+              <div className="flex items-center gap-1">
+                <button onClick={() => logDose(m, date, 'taken')} aria-label={tr('Taken', 'اتاخد')} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${doseStatus(m, date) === 'taken' ? 'bg-teal-600 border-teal-600 text-white' : 'border-slate-300 text-slate-400'}`}><Check className="w-4 h-4" /></button>
+                <button onClick={() => logDose(m, date, 'snoozed')} aria-label={tr('Snooze', 'أجّل')} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${doseStatus(m, date) === 'snoozed' ? 'bg-sky-600 border-sky-600 text-white' : 'border-slate-300 text-slate-400'}`}><Clock className="w-4 h-4" /></button>
+                <button onClick={() => logDose(m, date, 'skipped')} aria-label={tr('Skipped', 'ماخدتهاش')} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${doseStatus(m, date) === 'skipped' ? 'bg-amber-600 border-amber-600 text-white' : 'border-slate-300 text-slate-400'}`}><X className="w-4 h-4" /></button>
+              </div>
             </div>
           ))}
         </div>
@@ -480,6 +502,8 @@ export default function App({ session }) {
   if (screen === 'report') body = (
     <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} onBack={() => go('metrics')} say={say} />
   );
+
+  if (screen === 'adherence') body = <Adherence meds={sorted} onBack={() => go('meds')} onLog={logDose} />;
 
   if (screen === 'labs') body = <Labs list={labs} setList={setLabs} onBack={() => go('home')} say={say} />;
 
@@ -690,6 +714,19 @@ export default function App({ session }) {
       <div className="relative mx-auto max-w-md md:max-w-2xl lg:max-w-4xl min-h-screen bg-slate-50 text-slate-800 shadow-xl">
         {body}
         <footer dir="ltr" className={`print:hidden pt-2 text-center text-[10px] text-slate-400 ${showNav ? 'pb-24' : screen === 'assistant' ? 'pb-20' : 'pb-3'}`}>CareMate · by <span className="font-semibold text-slate-500">Mohamed Haytham</span></footer>
+        {skipFor && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setSkipFor(null)}>
+            <div className="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+              <p className="font-semibold text-slate-800">{tr('Why was the dose skipped?', 'ليه ماخدتش الجرعة؟')}</p>
+              <div className="mt-3 space-y-2">
+                {REASONS.map(([k, en, ar]) => (
+                  <button key={k} onClick={() => { const m = meds.find((x) => x.id === skipFor.id); logDose(m, skipFor.day, 'skipped', k); setSkipFor(null); }} className="w-full rounded-xl border border-slate-200 py-2.5 text-sm text-slate-700">{tr(en, ar)}</button>
+                ))}
+                <button onClick={() => setSkipFor(null)} className="w-full py-2 text-sm text-slate-500">{tr('Cancel', 'إلغاء')}</button>
+              </div>
+            </div>
+          </div>
+        )}
         {toast && <div role="status" className="fixed bottom-24 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-sm rounded-full px-4 py-2 z-50">{toast}</div>}
         {showNav && (
           <nav className="print:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-white border-t border-slate-200 flex justify-around items-end px-2 pt-2 pb-3">
