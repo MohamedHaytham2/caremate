@@ -23,7 +23,7 @@ export default function SharedView({ token }) {
   const [done, setDone] = useState(false);
 
   const load = async () => {
-    try { const { share: s } = await readShare(token); setShare(s); }
+    try { const { share: s } = await readShare(token); setShare(s); if (!s) setErr(shareError('not_found')); }
     catch (e) { setErr(shareError(e.code)); }
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [token]);

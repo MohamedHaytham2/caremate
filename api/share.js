@@ -17,6 +17,7 @@ export default async function handler(req, res) {
   const raw = await rawBody(req);
   const stream = Readable.from([Buffer.from(raw)]);
   stream.method = req.method;
+  stream.url = req.url; // لازم، عشان مسار المشاركة بيقرا التوكن من الـ query
   stream.headers = { ...req.headers, 'content-type': 'application/json' };
   stream.socket = req.socket;
   return handleShare(stream, res);

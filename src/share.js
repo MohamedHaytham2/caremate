@@ -25,6 +25,10 @@ async function call(url, options) {
 export const listShares = () => call('/api/share');
 export const createShare = (body) => call('/api/share', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 export const revokeShare = (token) => call(`/api/share?revoke=${encodeURIComponent(token)}`, { method: 'DELETE' });
-export const readShare = (token) => call(`/api/share?token=${encodeURIComponent(token)}`);
+export const readShare = async (token) => {
+  const data = await call(`/api/share?token=${encodeURIComponent(token)}`);
+  if (!data.share) throw Object.assign(new Error('not_found'), { code: 'not_found' });
+  return data;
+};
 export const replyShare = (token, body) => call(`/api/share?token=${encodeURIComponent(token)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 export const shareLink = (token) => `${location.origin}/?s=${token}`;
