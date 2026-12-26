@@ -1,10 +1,10 @@
 // التحاليل والأشعة: تسجيل نتيجة تحليل بقيمتها ووحدتها والمعدل المرجعي للمعمل،
 // مع صورة أو PDF للنتيجة، ومقارنة القديم بالجديد، ورسم بياني لتطور القيمة.
-import { tr } from './i18n.js';
+import { tr, LANG } from './i18n.js';
 import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, FileText, FlaskConical, ScanLine, Upload, X, TrendingUp, AlertTriangle } from 'lucide-react';
 import { TEAL, Field, Area, Top } from './ui.jsx';
-import { prepareFile } from './ai.js';
+import { prepareFile, askAI, toPayload } from './ai.js';
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => ymd(new Date());
@@ -61,6 +61,7 @@ export default function Labs({ list = [], setList, onBack, say }) {
   const [tab, setTab] = useState('lab');
   const [view, setView] = useState('list');
   const [form, setForm] = useState({ date: today() });
+  const [ocr, setOcr] = useState({ busy: false, results: [], notes: [], unclear: false });
 
   const labs = list.filter((e) => e.kind !== 'imaging');
   const imaging = list.filter((e) => e.kind === 'imaging');
@@ -92,6 +93,48 @@ export default function Labs({ list = [], setList, onBack, say }) {
       if (data.length > 1200000) return say(tr('The photo is too large.', 'الصورة كبيرة جدًا.'));
       setForm((f) => ({ ...f, file: data, fileName: file.name }));
     } catch (err) { say(err.message); }
+  };
+
+  // قراءة صورة التحليل: الأرقام بتتراجع قبل الحفظ، ومفيش حاجة بتتحفظ لوحدها
+  const readImage = async () => {
+    if (!form.file) return say(tr('Add the photo or PDF first.', 'ضيف الصورة أو الـ PDF الأول.'));
+    if (!window.confirm(tr('The photo and your recorded data will be sent to an external AI service to be read. On the free tier the provider may use them to improve its products. Continue?', 'الصورة وبياناتك المسجلة هتتبعت لخدمة ذكاء اصطناعي خارجية عشان تتقرا، وفي الباقة المجانية ممكن مقدم الخدمة يستخدمها في تحسين منتجاته. تكمل؟'))) return;
+    setOcr({ busy: true, results: [], notes: [], unclear: false });
+    try {
+      const { lab } = await askAI({ task: 'labscan', file: toPayload(form.file), record: { appLanguage: LANG } });
+      const results = (lab.results || []).map((r) => ({ ...r, on: true }));
+      setOcr({ busy: false, results, notes: lab.notes || [], unclear: !!lab.unclear });
+      if (results.length === 1) {
+        const r = results[0];
+        setForm((f) => ({ ...f, name: r.name || f.name, value: r.value ?? f.value, unit: r.unit || f.unit, refLow: r.refLow ?? f.refLow, refHigh: r.refHigh ?? f.refHigh, date: r.date || f.date }));
+      }
+    } catch (err) {
+      setOcr({ busy: false, results: [], notes: [], unclear: false });
+      say(err.message);
+    }
+  };
+
+  const addRead = (rows) => {
+    const made = rows.filter((r) => r.on !== false && String(r.name || '').trim() && r.value !== '').map((r, i) => ({
+      id: Date.now() + i,
+      kind: 'lab',
+      name: String(r.name).trim(),
+      value: Number(r.value),
+      unit: String(r.unit || '').trim(),
+      refLow: r.refLow === '' ? '' : Number(r.refLow),
+      refHigh: r.refHigh === '' ? '' : Number(r.refHigh),
+      date: r.date || form.date || today(),
+      place: String(form.place || '').trim(),
+      notes: tr('Read from the lab image and checked by you', 'اتقرا من صورة التحليل وراجعتها بنفسك'),
+      file: form.file || '',
+      fileName: form.fileName || '',
+    })).filter((r) => Number.isFinite(r.value));
+    if (!made.length) return say(tr('Nothing to add: a test needs a name and a number.', 'مفيش حاجة تتضاف: لازم اسم التحليل ورقم النتيجة.'));
+    setList([...list, ...made]);
+    setOcr({ busy: false, results: [], notes: [], unclear: false });
+    setForm({ date: today() });
+    setView('list');
+    say(tr('Saved after your review', 'اتحفظ بعد مراجعتك'));
   };
 
   const save = (e) => {
@@ -176,6 +219,34 @@ export default function Labs({ list = [], setList, onBack, say }) {
                   ? <img src={form.file} alt="" className="h-20 w-20 rounded-xl object-cover" />
                   : <span className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-700">{form.fileName || 'PDF'}</span>}
                 <button type="button" onClick={() => setForm((f) => ({ ...f, file: '', fileName: '' }))} className="rounded-full bg-slate-100 p-1.5 text-slate-600" aria-label={tr('Remove file', 'امسح الملف')}><X className="w-4 h-4" /></button>
+              </div>
+            )}
+            {!isImaging && form.file && (
+              <button type="button" onClick={readImage} disabled={ocr.busy} className="w-full rounded-xl border border-teal-600 py-2.5 text-sm font-semibold text-teal-700 disabled:opacity-50 flex items-center justify-center gap-2">
+                <ScanLine className="w-4 h-4" /> {ocr.busy ? tr('Reading the image…', 'بقرا الصورة…') : tr('Read the numbers from the image', 'اقرا الأرقام من الصورة')}
+              </button>
+            )}
+            {ocr.results.length > 0 && (
+              <div className="rounded-xl bg-teal-50 p-3 ring-1 ring-teal-200">
+                <p className="text-sm font-semibold text-teal-900">{tr('Check what was read, then add it', 'راجع اللي اتقرا وبعدين ضيفه')}</p>
+                <p className="mt-1 text-xs text-teal-800">{tr('Nothing is saved until you press add. Fix anything that looks wrong.', 'مفيش حاجة بتتحفظ غير لما تدوس ضيف. صحّح أي حاجة شكلها غلط.')}</p>
+                {ocr.results.length > 1 && <p className="mt-1 text-xs text-teal-800">{tr('The image has several results: untick what you do not want.', 'الصورة فيها أكتر من نتيجة: شيل علامة اللي مش عايزه.')}</p>}
+                <div className="mt-2 space-y-1">
+                  {ocr.results.map((r, i) => (
+                    <label key={i} className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={r.on !== false} onChange={(e) => setOcr((o) => ({ ...o, results: o.results.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)) }))} />
+                      <span className="text-slate-800">{r.name || tr('(no name)', '(بدون اسم)')}</span>
+                      <span className="text-slate-600">{r.value} {r.unit}</span>
+                      {(r.refLow || r.refHigh) && <span className="text-xs text-slate-400">({r.refLow || '—'}-{r.refHigh || '—'})</span>}
+                    </label>
+                  ))}
+                </div>
+                {ocr.unclear && <p className="mt-1 text-xs text-amber-800">{tr('Part of the image was unreadable, so some fields are empty.', 'جزء من الصورة مش واضح، فبعض الخانات فاضية.')}</p>}
+                {ocr.notes.map((n, i) => <p key={i} className="mt-1 text-xs text-slate-600">{n}</p>)}
+                <div className="mt-2 flex gap-2">
+                  <button type="button" onClick={() => addRead(ocr.results)} className={`flex-1 rounded-xl py-2 text-sm font-semibold ${TEAL}`}>{tr('Add what is checked', 'ضيف اللي متعلم عليه')}</button>
+                  <button type="button" onClick={() => setOcr({ busy: false, results: [], notes: [], unclear: false })} className="rounded-xl bg-white px-3 py-2 text-sm text-slate-600">{tr('Cancel', 'إلغاء')}</button>
+                </div>
               </div>
             )}
           </div>
