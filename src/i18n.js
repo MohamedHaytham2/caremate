@@ -5,6 +5,7 @@ document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
 
 const AR = {
  "Doctor communication": "التواصل مع الدكتور",
+ "Doctor name (optional)": "اسم الدكتور (اختياري)",
  "Drug interactions": "تفاعل الأدوية",
  "Scan a medicine": "امسح دوا",
  "Your Health Companion": "رفيقك الصحي",

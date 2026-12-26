@@ -5,6 +5,17 @@ import { AlertTriangle, Send, ShieldCheck, Check, Clock } from 'lucide-react';
 import { TEAL } from './ui.jsx';
 import { readShare, replyShare, shareError } from './share.js';
 
+const SYMPTOM_LABEL = {
+  headache: ['Headache', 'صداع'], dizziness: ['Dizziness', 'دوخة'], nausea: ['Nausea', 'غثيان'],
+  vomiting: ['Vomiting', 'قيء'], breath: ['Shortness of breath', 'ضيق تنفس'], chestpain: ['Chest pain', 'ألم في الصدر'],
+  abdomen: ['Abdominal pain', 'ألم في البطن'], fatigue: ['Fatigue', 'إرهاق'], other: ['Other', 'حاجة تانية'],
+};
+const REGION_LABEL = {
+  head: ['Head', 'الرأس'], neck: ['Neck', 'الرقبة'], chest: ['Chest', 'الصدر'], belly: ['Upper belly', 'أعلى البطن'],
+  pelvis: ['Lower belly', 'أسفل البطن'], upperBack: ['Upper back', 'أعلى الظهر'], lowerBack: ['Lower back', 'أسفل الظهر'],
+  armL: ['Left arm', 'الذراع الشمال'], armR: ['Right arm', 'الذراع اليمين'], legL: ['Left leg', 'الرجل الشمال'], legR: ['Right leg', 'الرجل اليمين'],
+};
+const t = (pair) => (pair ? tr(pair[0], pair[1]) : '');
 const fmt = (ts) => new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const line = (label, value) => (value ? <div className="flex justify-between gap-3 border-b border-slate-100 py-1.5 text-sm"><span className="text-slate-500">{label}</span><span className="text-end font-medium text-slate-800">{value}</span></div> : null);
 const Box = ({ title, children }) => (
@@ -79,21 +90,20 @@ export default function SharedView({ token }) {
               {line(tr('Weight / height', 'الوزن / الطول'), [p.weight && `${p.weight} kg`, p.height && `${p.height} cm`].filter(Boolean).join(' / '))}
             </Box>
 
-            <Box title={tr('Latest readings', 'آخر القراءات')}>
+            {(vitals.bp?.length || vitals.sugar?.length || vitals.temp?.length || vitals.pulse?.length) ? <Box title={tr('Latest readings', 'آخر القراءات')}>
               {line(tr('Blood pressure', 'ضغط الدم'), last(vitals.bp) ? `${last(vitals.bp)} mmHg` : '')}
               {line(tr('Blood sugar', 'سكر الدم'), last(vitals.sugar) ? `${last(vitals.sugar)} mg/dL` : '')}
               {line(tr('Temperature', 'الحرارة'), last(vitals.temp) ? `${last(vitals.temp)} °C` : '')}
               {line(tr('Pulse', 'النبض'), last(vitals.pulse) ? `${last(vitals.pulse)} bpm` : '')}
-              {!(vitals.bp?.length || vitals.sugar?.length || vitals.temp?.length || vitals.pulse?.length) && <p className="text-sm text-slate-400">{tr('No readings recorded.', 'مفيش قراءات مسجلة.')}</p>}
-            </Box>
+            </Box> : null}
 
             {(s.symptoms || []).length > 0 && (
               <Box title={tr('Recent symptoms', 'أعراض حديثة')}>
                 {s.symptoms.map((x, i) => (
                   <div key={i} className="border-b border-slate-100 py-1.5 text-sm">
-                    <span className="font-medium text-slate-800">{x.date}</span> · {x.label || x.symptom}
+                    <span className="font-medium text-slate-800">{x.date}</span> · {x.label || t(SYMPTOM_LABEL[x.symptom]) || x.symptom}
                     {x.severity ? <span className="text-slate-500"> · {tr('severity', 'شدة')} {x.severity}/10</span> : null}
-                    {x.regions?.length ? <span className="text-slate-500"> · {x.regions.join(', ')}</span> : null}
+                    {x.regions?.length ? <span className="text-slate-500"> · {x.regions.map((r) => t(REGION_LABEL[r]) || r).join(', ')}</span> : null}
                     {x.notes ? <p className="text-slate-500">{x.notes}</p> : null}
                   </div>
                 ))}

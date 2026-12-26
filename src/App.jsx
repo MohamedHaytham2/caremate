@@ -192,7 +192,7 @@ export default function App({ session }) {
     meds: sorted.map((m) => ({ name: m.name, dosage: m.dosage, note: m.note || '', freq: m.freq, time: m.time })),
     vitals: { bp: bp.slice(-10), sugar: sugar.slice(-10), temp: temp.slice(-10), pulse: pulse.slice(-10) },
     symptoms: [...symptoms].sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`)).slice(-10)
-      .map((x) => ({ date: x.date, label: x.symptom === 'other' ? x.name : x.symptom, severity: x.severity, regions: x.regions || [], notes: x.notes || '' })),
+      .map((x) => ({ date: x.date, symptom: x.symptom, label: x.symptom === 'other' ? x.name : '', severity: x.severity, regions: x.regions || [], notes: x.notes || '' })),
     labs: labs.slice(-10).map((l) => ({ kind: l.kind, name: l.name, value: l.value, unit: l.unit || '', refLow: l.refLow ?? '', refHigh: l.refHigh ?? '', date: l.date })),
     plan: plan.slice(0, 20).map((i) => ({ title: i.title, kind: i.kind, due: i.due, repeat: i.repeat, doneToday: planDone(i) })),
     appts: appts.slice(0, 10).map((a) => ({ doctor: a.doctor, spec: a.spec, date: a.date, time: a.time, place: a.place || '' })),
