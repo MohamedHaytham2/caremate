@@ -5,6 +5,13 @@ document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
 
 const AR = {
  "Doctor communication": "التواصل مع الدكتور",
+ "Doctor access": "وصول الدكتور",
+ "Activity log": "سجل التغييرات",
+ "Admin dashboard": "لوحة الإدارة",
+ "Doctor dashboard": "داشبورد الدكتور",
+ "Doctor invitation": "دعوة دكتور",
+ "Patient record": "سجل المريض",
+ "Activation code": "كود التفعيل",
  "Daily journey": "الرحلة اليومية",
  "Family health profiles": "الملف الصحي للعائلة",
  "Vaccination records": "سجل التطعيمات",
