@@ -22,6 +22,7 @@ import Doctor from './Doctor.jsx';
 import DoctorAccess from './DoctorAccess.jsx';
 import DoctorDesk, { DoctorInvite } from './DoctorDesk.jsx';
 import Admin from './Admin.jsx';
+import Security, { ResetPassword, NewCodes } from './Security.jsx';
 import ActivityLog from './Activity.jsx';
 import { adminState } from './portal.js';
 import Journey from './Journey.jsx';
@@ -240,8 +241,10 @@ export default function App({ session }) {
     if (signup && auth.password !== auth.confirm) return say('Passwords do not match.');
     setBusyAuth(true);
     try {
-      if (signup) await signUp(auth.name, auth.email, auth.password);
-      else await logIn(auth.email, auth.password);
+      if (signup) {
+        const made = await signUp(auth.name, auth.email, auth.password);
+        if (made && made.codes) localStorage.setItem('caremate2ui:newCodes', JSON.stringify(made.codes));
+      } else await logIn(auth.email, auth.password);
       // الجلسة بقت موجودة: نعيد التحميل عشان التطبيق يقرا بيانات الحساب من السيرفر
       window.location.reload();
     } catch (err) {
@@ -317,7 +320,15 @@ export default function App({ session }) {
   };
   if (session?.state === 'in' && user?.role === 'doctor') return <DoctorDesk user={user} onLogout={doctorSignOut} />;
 
+  // كودات الاسترجاع بتظهر مرة واحدة بعد إنشاء الحساب
+  const pendingCodes = (() => { try { return JSON.parse(localStorage.getItem('caremate2ui:newCodes') || 'null'); } catch { return null; } })();
+  if (pendingCodes && session?.state === 'in') {
+    return <NewCodes codes={pendingCodes} onDone={() => { localStorage.removeItem('caremate2ui:newCodes'); window.location.reload(); }} />;
+  }
+
   let body = null;
+
+  if (screen === 'reset') body = <ResetPassword onBack={() => go('login')} onDone={() => window.location.reload()} />;
 
   if (screen === 'splash') body = (
     <div className="min-h-screen flex flex-col items-center justify-center px-8 text-center bg-gradient-to-b from-teal-50 to-white">
@@ -348,6 +359,7 @@ export default function App({ session }) {
           {su && <label className="flex gap-2 text-sm text-slate-600"><input type="checkbox" required /> {tr("I agree to the Terms & Conditions and Privacy Policy")}</label>}
           <button disabled={busyAuth} className={`w-full rounded-xl py-3 font-semibold disabled:opacity-60 ${TEAL}`}>{tr(busyAuth ? 'Please wait...' : su ? 'Sign Up' : 'Log in')}</button>
         </form>
+        {!su && <button onClick={() => go('reset')} className="mt-3 w-full text-center text-sm font-semibold text-teal-700">{tr('Forgot your password?', 'نسيت الباسورد؟')}</button>}
         <p className="text-center mt-6 text-sm text-slate-600">
           {tr(su ? 'Already have an account?' : "Don't have an account?")}{' '}
           <button onClick={() => go(su ? 'login' : 'signup')} className="text-teal-600 font-semibold">{tr(su ? 'Log in' : 'Sign up')}</button>
@@ -662,6 +674,7 @@ export default function App({ session }) {
 
   if (screen === 'doctorAccess') body = <DoctorAccess onBack={() => go('doctor')} say={say} />;
   if (screen === 'activity') body = <ActivityLog onBack={() => go('profile')} />;
+  if (screen === 'security') body = <Security onBack={() => go('profile')} say={say} />;
   if (screen === 'admin') body = <Admin onBack={() => go('profile')} say={say} />;
 
   if (screen === 'doctor') body = (
@@ -940,7 +953,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />

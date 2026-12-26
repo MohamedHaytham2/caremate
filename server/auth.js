@@ -43,7 +43,8 @@ async function indexUser(id) {
 export async function openSession(req, res, userId) {
   const token = randomBytes(32).toString('base64url');
   const exp = Date.now() + SESSION_MS;
-  await set(sessionKey(token), { userId, exp });
+  const user = await get(`cm:user:${userId}`);
+  await set(sessionKey(token), { userId, exp, epoch: (user && user.sessionEpoch) || 0 });
   res.setHeader('set-cookie', setCookie(req, COOKIE, token, Math.floor(SESSION_MS / 1000)));
 }
 
@@ -55,6 +56,8 @@ export async function currentUser(req) {
   if (!session.exp || session.exp < Date.now()) { await del(sessionKey(token)); return null; }
   const user = await get(`cm:user:${session.userId}`);
   if (!user) return null;
+  // لو الباسورد اتغير من جهاز تاني، الجلسات القديمة بتقف
+  if ((session.epoch || 0) !== (user.sessionEpoch || 0)) { await del(sessionKey(token)); return null; }
   return publicUser(user);
 }
 
@@ -64,6 +67,32 @@ const validEmail = (v) => typeof v === 'string' && v.length <= 200 && /^[^\s@]+@
 const validName = (v) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 80;
 const validPassword = (v) => typeof v === 'string' && v.length >= 8 && v.length <= 200;
 
+// كودات الاسترجاع: 8 كودات مرة واحدة، بنخزن الهاش بس. بيها يقدر يعمل باسورد جديد لو نسيه.
+const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const recKey = (userId) => `cm:recovery:${userId}`;
+const hashRecovery = (code) => createHash('sha256').update(String(code).replace(/[^A-Za-z0-9]/g, '').toUpperCase()).digest('hex');
+
+function makeCodes(count = 8) {
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    let raw = '';
+    for (let j = 0; j < 8; j += 1) raw += CODE_ALPHABET[randomBytes(1)[0] % CODE_ALPHABET.length];
+    out.push(`${raw.slice(0, 4)}-${raw.slice(4)}`);
+  }
+  return out;
+}
+
+async function setRecovery(userId) {
+  const codes = makeCodes();
+  await set(recKey(userId), codes.map((c) => ({ h: hashRecovery(c), used: false })));
+  return codes;
+}
+
+async function remainingCodes(userId) {
+  const list = (await get(recKey(userId))) || [];
+  return list.filter((c) => !c.used).length;
+}
+
 // إنشاء حساب: بيستخدمه التسجيل العادي، وإنشاء حساب الدكتور من دعوة المريض
 export async function createAccount({ name, email, password, role = 'patient' }) {
   const cleanName = String(name || '').trim();
@@ -72,19 +101,20 @@ export async function createAccount({ name, email, password, role = 'patient' })
   if (await get(emailKey(cleanEmail))) return { ok: false, status: 409, error: 'email_taken' };
 
   const id = `u_${randomBytes(9).toString('base64url')}`;
-  const user = { id, name: cleanName, email: cleanEmail, emailLower: cleanEmail.toLowerCase(), role, hash: hashPassword(password), createdAt: new Date().toISOString() };
+  const user = { id, name: cleanName, email: cleanEmail, emailLower: cleanEmail.toLowerCase(), role, hash: hashPassword(password), createdAt: new Date().toISOString(), sessionEpoch: 0 };
   await set(`cm:user:${id}`, user);
   await set(emailKey(cleanEmail), id);
   await indexUser(id);
+  const codes = await setRecovery(id);
   await logEvent(id, 'auth.signup', {});
-  return { ok: true, user: publicUser(user) };
+  return { ok: true, user: publicUser(user), codes };
 }
 
 async function signup(req, res, body) {
   const made = await createAccount({ name: body.name, email: body.email, password: String(body.password || '') });
   if (!made.ok) return bad(res, made.status, made.error);
   await openSession(req, res, made.user.id);
-  return send(res, 201, { user: made.user });
+  return send(res, 201, { user: made.user, codes: made.codes });
 }
 
 async function login(req, res, body) {
@@ -116,6 +146,34 @@ async function logout(req, res) {
   return send(res, 200, { ok: true });
 }
 
+// استرجاع الباسورد بكود استرجاع: مفيش إيميل بيتبعت، الكود نفسه هو الإثبات
+async function reset(req, res, body) {
+  const email = String(body.email || '').trim();
+  const code = String(body.code || '');
+  const password = String(body.password || '');
+  if (!validEmail(email) || !code || !validPassword(password)) return bad(res, 400, 'invalid_input');
+  const key = `reset:${clientIp(req)}`;
+  if (limited(key, 10, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
+
+  const id = await get(emailKey(email));
+  const user = id ? await get(`cm:user:${id}`) : null;
+  if (!user) return bad(res, 403, 'bad_code');
+  const list = (await get(recKey(user.id))) || [];
+  const want = hashRecovery(code);
+  const hit = list.find((c) => !c.used && c.h === want);
+  if (!hit) return bad(res, 403, 'bad_code');
+
+  hit.used = true;
+  await set(recKey(user.id), list);
+  user.hash = hashPassword(password);
+  user.sessionEpoch = (user.sessionEpoch || 0) + 1;
+  await set(`cm:user:${user.id}`, user);
+  resetLimit(key);
+  await openSession(req, res, user.id);
+  await logEvent(user.id, 'auth.reset', { left: list.filter((c) => !c.used).length });
+  return send(res, 200, { user: publicUser(user), remaining: list.filter((c) => !c.used).length });
+}
+
 // كل مسارات الحساب من مكان واحد: POST /api/auth مع {action}
 export async function handleAuth(req, res) {
   try {
@@ -130,7 +188,29 @@ export async function handleAuth(req, res) {
       return await signup(req, res, body);
     }
     if (action === 'login') return await login(req, res, body);
+    if (action === 'reset') return await reset(req, res, body);
     if (action === 'logout') return await logout(req, res);
+    if (action === 'change-password' || action === 'recovery-new' || action === 'recovery-status') {
+      const user = await currentUser(req);
+      if (!user) return bad(res, 401, 'auth');
+      const full = await get(`cm:user:${user.id}`);
+      if (!full) return bad(res, 401, 'auth');
+      if (action === 'recovery-status') return send(res, 200, { remaining: await remainingCodes(user.id) });
+      if (!verifyPassword(String(body.password || ''), full.hash)) return bad(res, 403, 'bad_password');
+      if (action === 'recovery-new') {
+        const codes = await setRecovery(user.id);
+        await logEvent(user.id, 'auth.recovery-new', {});
+        return send(res, 200, { codes });
+      }
+      const next = String(body.next || '');
+      if (!validPassword(next)) return bad(res, 400, 'invalid_input');
+      full.hash = hashPassword(next);
+      full.sessionEpoch = (full.sessionEpoch || 0) + 1;
+      await set(`cm:user:${user.id}`, full);
+      await openSession(req, res, user.id);
+      await logEvent(user.id, 'auth.password', {});
+      return send(res, 200, { ok: true });
+    }
     if (action === 'me') {
       const user = await currentUser(req);
       return user ? send(res, 200, { user }) : bad(res, 401, 'auth');

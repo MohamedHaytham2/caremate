@@ -12,6 +12,8 @@ const MESSAGES = {
   auth: ['Please log in again.', 'سجل الدخول تاني.'],
   store: ['Accounts are not switched on for this copy of the app yet.', 'الحسابات لسه مش متفعّلة على النسخة دي من التطبيق.'],
   static: ['This copy of the app cannot sign in. Open the version on Vercel.', 'النسخة دي مش بتسجّل دخول. افتح نسخة Vercel.'],
+  bad_password: ['That password is not correct.', 'الباسورد ده مش صح.'],
+  bad_code: ['That recovery code is not correct, or it was already used.', 'كود الاسترجاع ده مش صح، أو اتستخدم قبل كده.'],
 };
 
 const message = (code) => {
@@ -38,6 +40,10 @@ async function call(path, options) {
 const post = (path, body) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
 export const signUp = (name, email, password) => post('/api/auth', { action: 'signup', name, email, password });
+export const changePassword = (password, next) => post('/api/auth', { action: 'change-password', password, next });
+export const newRecoveryCodes = (password) => post('/api/auth', { action: 'recovery-new', password });
+export const recoveryStatus = () => post('/api/auth', { action: 'recovery-status' });
+export const resetPassword = (email, code, password) => post('/api/auth', { action: 'reset', email, code, password });
 export const logIn = (email, password) => post('/api/auth', { action: 'login', email, password });
 export const logOut = () => post('/api/auth', { action: 'logout' });
 
