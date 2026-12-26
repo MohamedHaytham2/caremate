@@ -940,7 +940,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ...(isAdmin ? [['Admin dashboard', 'admin']] : []), ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />

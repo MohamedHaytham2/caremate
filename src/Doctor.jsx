@@ -157,7 +157,7 @@ export default function Doctor({ buildSnapshot, ownerName, onBack, onAccess, say
           </ul>
           <p className="mt-2 flex items-center gap-2 font-semibold text-slate-800"><AlertTriangle className="w-4 h-4 text-amber-600" /> {tr('What needs the doctor to join', 'اللي محتاج الدكتور يشترك')}</p>
           <ul className="mt-1 list-disc space-y-1 ps-5">
-            <li>{tr('A doctor account that logs in and follows several patients, with their consent, comes with the doctor dashboard.', 'حساب دكتور بيسجل دخول ويتابع مرضى بموافقتهم، ده بييجي مع لوحة الدكتور.')}</li>
+            <li>{tr('A doctor account that logs in and follows several patients, with their consent, comes with the doctor dashboard.', 'عايز الدكتور يتابعك بحساب بيدخل بيه في أي وقت؟ استخدم «حسابات دكاترة بموافقتك» فوق، وحدد هو يشوف إيه.')}</li>
             <li>{tr('We cannot confirm the person who opened the link is really a doctor: the link is the key, so send it to the right number.', 'مش بنقدر نتأكد إن اللي فتح الرابط دكتور فعلاً: الرابط هو المفتاح، فابعته على الرقم الصح.')}</li>
             <li>{tr('A reply is whatever the person with the link wrote; it is not signed or verified.', 'الرد هو اللي كتبه صاحب الرابط، ومش موقّع ولا متحقق منه.')}</li>
           </ul>
