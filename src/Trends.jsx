@@ -7,8 +7,15 @@ import { Top } from './ui.jsx';
 import { adherenceFor, todayStr } from './adherence.js';
 
 const shift = (d, n) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-const val = (x) => (typeof x === 'number' ? x : x?.v);
-const at = (x) => (typeof x === 'number' ? '' : (x?.at || '').slice(0, 10));
+// الضغط بيتسجل "120/80": بنرسم الانقباضي، وبنعرض القراءة زي ما هي
+const val = (x) => {
+  const raw = typeof x === 'number' ? x : x?.v;
+  if (typeof raw === 'number') return raw;
+  const m = String(raw ?? '').match(/^\s*(\d+(?:[.,]\d+)?)\s*(?:\/\s*(\d+(?:[.,]\d+)?))?/);
+  return m ? Number(m[1].replace(',', '.')) : null;
+};
+const rawVal = (x) => (typeof x === 'number' ? x : x?.v);
+const at = (x) => (typeof x === 'number' ? '' : (x?.at || x?.date || '').slice(0, 10));
 const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 const round = (v, d = 0) => (v == null ? null : Number(v.toFixed(d)));
 
@@ -27,14 +34,14 @@ export default function Trends({ vitals = {}, life = {}, symptoms = [], meds = [
   const [days, setDays] = useState(30);
   const from = shift(todayStr(), -(days - 1));
 
-  const series = (arr) => (arr || []).map((x) => ({ d: at(x), v: val(x) })).filter((x) => x.v != null && x.d && x.d >= from).sort((a, b) => a.d.localeCompare(b.d));
+  const series = (arr) => (arr || []).map((x) => ({ d: at(x), v: val(x), raw: rawVal(x) })).filter((x) => x.v != null && x.d && x.d >= from).sort((a, b) => a.d.localeCompare(b.d));
   const bp = series(vitals.bp);
   const sugar = series(vitals.sugar);
   const weight = Object.entries(life || {}).map(([d, v]) => ({ d, v: Number(v.weight) })).filter((x) => Number.isFinite(x.v) && x.d >= from).sort((a, b) => a.d.localeCompare(b.d));
   const syms = (symptoms || []).filter((s) => s.date >= from);
   const adh = adherenceFor(meds, from, todayStr());
 
-  const firstLast = (s) => (s.length ? { first: s[0].v, last: s.at(-1).v, diff: round(s.at(-1).v - s[0].v, 1), avg: round(avg(s.map((x) => x.v)), 1) } : null);
+  const firstLast = (s) => (s.length ? { first: s[0].v, last: s.at(-1).raw ?? s.at(-1).v, diff: round(s.at(-1).v - s[0].v, 1), avg: round(avg(s.map((x) => x.v)), 1) } : null);
   const stats = { bp: firstLast(bp), sugar: firstLast(sugar), weight: firstLast(weight) };
 
   const flags = [];
