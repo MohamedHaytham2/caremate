@@ -16,6 +16,7 @@ export const RELEASES = [
       ['Health report: one report across the whole record, last 7/30/90 days or a custom period, saved as PDF for the doctor', 'التقرير الصحي: تقرير واحد من كل السجل، آخر ٧ أو ٣٠ أو ٩٠ يوم أو فترة محددة، ويتحفظ PDF للدكتور'],
       ['Labs and imaging: results with the lab reference range, out-of-range flags, comparison with the previous result, a trend line, and the result photo or PDF', 'التحاليل والأشعة: النتائج بالمعدل المرجعي، وتمييز اللي خارج المعدل، ومقارنة بالنتيجة السابقة، ورسم للتطور، وصورة أو PDF للنتيجة'],
       ['Medication adherence: taken, snoozed or skipped with the real time, skip reasons, missed doses, weekly and monthly percentages and a warning when doses keep getting missed', 'الالتزام بالأدوية: اتاخد أو اتأجل أو ماخدتهاش بالوقت الحقيقي، وأسباب الفوات، والجرعات الفايتة، ونسبة أسبوعية وشهرية، وتنبيه لما الجرعات تتفوت'],
+      ['Personal care plan: measurements, lab tests, medicines, follow-up visits and health goals with a due date and repeat, marked done or pending, shown on the daily view and in the health report', 'خطة الرعاية الشخصية: قياسات وتحاليل وأدوية وزيارات متابعة وأهداف صحية بتاريخ استحقاق وتكرار، بتتعلم اتعملت أو فاضلة، وبتظهر في نظرة اليوم وفي التقرير الصحي'],
     ],
   },
   {

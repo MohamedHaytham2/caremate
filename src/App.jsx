@@ -15,6 +15,7 @@ import Reports from './Reports.jsx';
 import Labs from './Labs.jsx';
 import Adherence from './Adherence.jsx';
 import Releases, { VERSION } from './Releases.jsx';
+import CarePlan, { planSummary, dueOn, isDone as planDone, today as planToday } from './CarePlan.jsx';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
 import { signUp, logIn, logOut } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
@@ -73,6 +74,7 @@ export default function App({ session }) {
   const [contacts, setContacts] = useLocal('contacts', []);
   const [symptoms, setSymptoms] = useLocal('symptoms', []);
   const [labs, setLabs] = useLocal('labs', []);
+  const [plan, setPlan] = useLocal('plan', []);
   const [toast, setToast] = useState('');
   const [auth, setAuth] = useState({ name: '', email: '', password: '', confirm: '' });
   const [busyAuth, setBusyAuth] = useState(false);
@@ -209,7 +211,7 @@ export default function App({ session }) {
     if (syncTimer.current) clearTimeout(syncTimer.current);
     syncTimer.current = setTimeout(() => { pushRemote().catch(() => {}); }, 1500);
     return () => clearTimeout(syncTimer.current);
-  }, [meds, bp, sugar, temp, pulse, appts, contacts, symptoms, labs, profile, rx, chat, session?.state]);
+  }, [meds, bp, sugar, temp, pulse, appts, contacts, symptoms, labs, plan, profile, rx, chat, session?.state]);
 
   useEffect(() => {
     const online = () => { pushRemote().catch(() => {}); };
@@ -231,6 +233,7 @@ export default function App({ session }) {
     sugarReadings: vals(sugar),
     temperatureReadings: vals(temp),
     pulseReadings: vals(pulse),
+    carePlan: (() => { const s = planSummary(plan); return { todayDone: s.todayDone, todayTotal: s.todayItems.length, weekPct: s.weekPct, overdue: s.overdue.map((i) => i.title), upcoming: s.upcoming.slice(0, 5).map((i) => `${i.due} ${i.title}`) }; })(),
     labResults: labs.filter((l) => l.kind !== 'imaging').slice(-20).map(({ name, value, unit, refLow, refHigh, date }) => ({ name, value, unit, refLow, refHigh, date })),
     scans: labs.filter((l) => l.kind === 'imaging').slice(-10).map(({ name, date, place, notes }) => ({ name, date, place, notes })),
     adherence: (() => { const a = adherenceFor(meds, todayStr().slice(0, 8) + '01', todayStr()); return { thisMonthPct: a.pct, perMedication: a.per.map((p) => ({ name: p.name, pct: p.pct, missed: p.missed, skipped: p.skipped })) }; })(),
@@ -322,6 +325,31 @@ export default function App({ session }) {
             <div className="rounded-xl bg-violet-50 p-3"><p className="text-xl font-bold text-violet-600">{vals(pulse).at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> bpm</span></p><p className="text-xs text-slate-500">{tr("Pulse (HR)")}</p></div>
           </div>
         </div>
+        {(() => {
+          const s = planSummary(plan);
+          const show = [...s.todayItems, ...s.overdue].slice(0, 4);
+          if (plan.length === 0) return null;
+          return (
+            <div className="mx-5 mt-5 rounded-2xl bg-white p-4 shadow-sm">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="font-semibold text-slate-800">{tr("Today's plan", 'خطة النهارده')}</p>
+                <button onClick={() => go('plan')} className="text-sm text-teal-600">{s.todayDone}/{s.todayItems.length} · {tr('See all', 'الكل')}</button>
+              </div>
+              {show.length === 0 && <p className="text-sm text-slate-500">{tr('Nothing due today.', 'مفيش حاجة مستحقة النهارده.')}</p>}
+              {show.map((i) => {
+                const done = planDone(i, planToday());
+                const d = i.repeat === 'once' && i.due < planToday() ? i.due : planToday();
+                return (
+                  <div key={i.id} className="flex items-center gap-2 py-1">
+                    <button onClick={() => setPlan((cur) => cur.map((x) => x.id !== i.id ? x : { ...x, done: { ...(x.done || {}), [d]: done ? '' : new Date().toISOString() } }))} aria-label={tr('Mark as done', 'علّم إنها اتعملت')} className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${done ? 'border-teal-600 bg-teal-600 text-white' : 'border-slate-300 text-transparent'}`}><Check className="w-3.5 h-3.5" /></button>
+                    <span className={`flex-1 text-sm ${done ? 'text-slate-400 line-through' : 'text-slate-700'}`} dir="auto">{i.title}</span>
+                    {i.repeat === 'once' && i.due < planToday() && <span className="text-xs font-semibold text-red-600">{tr('Overdue', 'فاتت')}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
         <div className="mx-5 mt-5">
           <div className="flex justify-between mb-2"><p className="font-semibold text-slate-800">{tr("Upcoming Reminders")}</p><button onClick={() => go('reminders')} className="text-sm text-teal-600">{tr("See all")}</button></div>
           {next.length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-500">{tr(meds.length ? 'All doses taken for today.' : 'No medications yet.')}</p>}
@@ -339,6 +367,7 @@ export default function App({ session }) {
           <button onClick={() => go('report')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><FileText className="text-teal-600" /> {tr("Health Report", "التقرير الصحي")}</button>
           <button onClick={() => go('labs')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><FlaskConical className="text-teal-600" /> {tr("Labs & Imaging", "التحاليل والأشعة")}</button>
           <button onClick={() => go('adherence')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Activity className="text-teal-600" /> {tr("Adherence", "الالتزام بالأدوية")}</button>
+          <button onClick={() => go('plan')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><ClipboardList className="text-teal-600" /> {tr("Care Plan", "خطة الرعاية")}</button>
           <button onClick={() => go('appts')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Calendar className="text-teal-600" /> {tr("Appointments")}</button>
           <button onClick={() => go('sos')} className="col-span-2 md:col-span-1 rounded-xl bg-red-600 text-white p-4 shadow-sm font-semibold flex items-center justify-center gap-2"><Phone /> {tr("Emergency")}</button>
         </div>
@@ -501,8 +530,10 @@ export default function App({ session }) {
   }
 
   if (screen === 'report') body = (
-    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} onBack={() => go('metrics')} say={say} />
+    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} plan={plan} onBack={() => go('metrics')} say={say} />
   );
+
+  if (screen === 'plan') body = <CarePlan items={plan} setItems={setPlan} onBack={() => go('home')} say={say} />;
 
   if (screen === 'releases') body = <Releases onBack={() => go('profile')} />;
 

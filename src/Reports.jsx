@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { FileText, Printer, Share2, Eye } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
 import { adherenceFor } from './adherence.js';
+import { planSummary, isDone as planDone } from './CarePlan.jsx';
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => ymd(new Date());
@@ -22,7 +23,7 @@ const fmtTime = (t) => {
 
 const RANGES = [[7, 'Last 7 days', 'آخر ٧ أيام'], [30, 'Last 30 days', 'آخر ٣٠ يوم'], [90, 'Last 3 months', 'آخر ٣ شهور']];
 
-export default function Reports({ user, profile, meds = [], vitals = {}, symptoms = [], appts = [], rx = [], labs = [], onBack, say }) {
+export default function Reports({ user, profile, meds = [], vitals = {}, symptoms = [], appts = [], rx = [], labs = [], plan = [], onBack, say }) {
   const [range, setRange] = useState(30);
   const [custom, setCustom] = useState({ from: back(30), to: today() });
   const [preview, setPreview] = useState(false);
@@ -36,6 +37,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
   const apptsInRange = appts.filter((a) => inRange(a.date)).sort((a, b) => a.date.localeCompare(b.date));
   const rxInRange = rx.filter((r) => inRange(r.date));
   const labInRange = labs.filter((l) => l.kind !== 'imaging' && inRange(l.date)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const planS = planSummary(plan);
   const scansInRange = labs.filter((l) => l.kind === 'imaging' && inRange(l.date)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   const adh = adherenceFor(meds, from, to);
@@ -227,6 +229,18 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
             )}
             {scansInRange.length > 0 && (
               <p className="mt-2 text-sm text-slate-800"><span className="font-semibold">{tr('Imaging', 'الأشعة')}: </span>{scansInRange.map((s) => `${s.name} (${s.date})`).join(' · ')}</p>
+            )}
+          </div>
+
+          <div className="avoid-break">
+            <H>{tr('Care plan', 'خطة الرعاية')}</H>
+            {plan.length === 0 ? <p className="text-sm text-slate-500">{tr('No care plan yet.', 'مفيش خطة رعاية.')}</p> : (
+              <>
+                <p className="text-sm text-slate-800">{tr('Done today', 'اتعمل النهارده')}: <span className="font-bold">{planS.todayDone}/{planS.todayItems.length}</span> · {tr('Last 7 days', 'آخر ٧ أيام')}: <span className="font-bold">{planS.weekPct === null ? '—' : `${planS.weekPct}%`}</span></p>
+                {planS.todayItems.length > 0 && <p className="mt-1 text-sm text-slate-800"><span className="font-semibold">{tr('Due today', 'مستحق النهارده')}: </span>{planS.todayItems.map((i) => `${i.title}${planDone(i) ? ` (${tr('done', 'اتعملت')})` : ''}`).join(' · ')}</p>}
+                {planS.overdue.length > 0 && <p className="mt-1 text-sm text-red-700"><span className="font-semibold">{tr('Overdue', 'فات ميعادها')}: </span>{planS.overdue.map((i) => `${i.title} (${i.due})`).join(' · ')}</p>}
+                {planS.upcoming.length > 0 && <p className="mt-1 text-sm text-slate-800"><span className="font-semibold">{tr('Coming up', 'جاي')}: </span>{planS.upcoming.slice(0, 6).map((i) => `${i.due} ${i.title}`).join(' · ')}</p>}
+              </>
             )}
           </div>
 
