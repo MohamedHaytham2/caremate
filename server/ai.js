@@ -73,6 +73,18 @@ const LAB_SCHEMA = obj({
   notes: { type: 'array', items: str },
 });
 
+// الموديل أحيانًا بيرجّع الـ JSON ملفوف في ```json``` أو معاه كلام، فبناخد الجزء اللي بين الأقواس
+function parseModelJson(text) {
+  const raw = String(text || '').trim();
+  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const body = fenced ? fenced[1].trim() : raw;
+  const start = body.indexOf('{');
+  const end = body.lastIndexOf('}');
+  const slice = start >= 0 && end > start ? body.slice(start, end + 1) : body;
+  try { return JSON.parse(slice); }
+  catch (e) { throw Object.assign(new HttpError(502, 'no_answer'), { detail: `parse: ${String(e.message).slice(0, 80)} :: ${raw.slice(0, 160)}` }); }
+}
+
 class HttpError extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }
@@ -242,19 +254,19 @@ export async function handleAI(req, res) {
     const { text, cut } = await callModel(request, body.task).catch((e) => { refund(); throw e; });
     if (body.task === 'scan') {
       if (cut) throw new HttpError(502, 'no_answer');
-      return send(200, { medicine: JSON.parse(text) });
+      return send(200, { medicine: parseModelJson(text) });
     }
     if (body.task === 'labscan') {
       if (cut) throw new HttpError(502, 'no_answer');
-      return send(200, { lab: JSON.parse(text) });
+      return send(200, { lab: parseModelJson(text) });
     }
     if (body.task === 'interactions') {
       if (cut) throw new HttpError(502, 'no_answer');
-      return send(200, { interactions: JSON.parse(text) });
+      return send(200, { interactions: parseModelJson(text) });
     }
     if (body.task !== 'read') return send(200, { text: cut ? `${text} …` : text });
     if (cut) throw new HttpError(502, 'no_answer');
-    send(200, { prescription: JSON.parse(text) });
+    send(200, { prescription: parseModelJson(text) });
   } catch (e) {
     if (!e.status) console.error(e);
     send(e.status || 502, { error: e.code && e.status ? e.code : 'upstream', ...(e.detail ? { detail: e.detail } : {}) });
