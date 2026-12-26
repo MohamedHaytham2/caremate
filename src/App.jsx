@@ -327,7 +327,7 @@ export default function App({ session }) {
     if (syncTimer.current) clearTimeout(syncTimer.current);
     syncTimer.current = setTimeout(() => { pushRemote().catch(() => {}); }, 1500);
     return () => clearTimeout(syncTimer.current);
-  }, [meds, bp, sugar, temp, pulse, appts, contacts, symptoms, labs, plan, profile, rx, chat, session?.state]);
+  }, [meds, bp, sugar, temp, pulse, oxygen, resp, appts, contacts, symptoms, labs, plan, profile, rx, chat, vaccines, life, lifeGoals, documents, sosLog, interactions, checkins, session?.state]);
 
   useEffect(() => {
     const online = () => { pushRemote().catch(() => {}); };

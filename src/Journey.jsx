@@ -82,7 +82,11 @@ export default function Journey({ meds = [], vitals = {}, symptoms = [], plan = 
   }, [week, checkins]);
 
   const weekActive = week.filter((w) => w.active > 0).length;
-  const set = (patch) => setCheckins({ ...checkins, [day]: { ...check, ...patch } });
+  // تحديث وظيفي: لو دوس حاجتين ورا بعض بسرعة، التانية ما بتمسحش الأولى
+  const set = (patch) => setCheckins((prev) => {
+    const base = (prev || {})[day] || {};
+    return { ...(prev || {}), [day]: { ...base, ...patch } };
+  });
 
   return (
     <div className="pb-10">
