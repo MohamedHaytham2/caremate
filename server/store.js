@@ -4,8 +4,9 @@
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL;
-const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+// أسماء Upstash المباشرة، أو الأسماء اللي Vercel KV بيحطها لوحده
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 const FILE = process.env.DATA_FILE || 'data/caremate.json';
 
 // على Vercel مفيش قرص ثابت، فلو مفيش ريديس مظبوط بنرفض الحفظ بدل ما نضيّع الحسابات
