@@ -393,13 +393,15 @@ export default function App({ session }) {
               <button onClick={() => toggle(m.id, today())} aria-label="Mark taken" className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${isDone(m) ? 'bg-teal-600 border-teal-600' : 'border-slate-300'}`}>{isDone(m) && <Check className="w-4 h-4 text-white" />}</button>
               <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note || m.freq}</p></div>
               <span className="text-xs text-slate-500">{fmt12(m.time)}</span>
-              <button onClick={() => go('scan')} className="mb-2 w-full rounded-xl border border-teal-600 py-3 font-semibold text-teal-700 flex items-center justify-center gap-2"><ScanLine className="w-5 h-5" /> {tr('Scan a medicine box', 'امسح علبة دوا')}</button>
                             <button onClick={() => { go('addMed'); setForm(m); }} className="text-xs font-semibold text-teal-700">{tr('Edit', 'تعديل')}</button>
               <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setMeds(meds.filter((x) => x.id !== m.id))} aria-label="Delete" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
             </div>
           ))}
         </div>
-        <div className="px-5 mt-4"><button onClick={() => go('addMed')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Plus className="w-5 h-5" /> {tr("Add Medication")}</button></div>
+        <div className="px-5 mt-4 space-y-2">
+          <button onClick={() => go('scan')} className="w-full rounded-xl border border-teal-600 py-3 font-semibold text-teal-700 flex items-center justify-center gap-2"><ScanLine className="w-5 h-5" /> {tr('Scan a medicine box', 'امسح علبة دوا')}</button>
+          <button onClick={() => go('addMed')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Plus className="w-5 h-5" /> {tr("Add Medication")}</button>
+        </div>
       </div>
     );
   }
