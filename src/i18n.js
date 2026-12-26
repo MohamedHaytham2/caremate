@@ -129,7 +129,11 @@ const AR = {
  "Added to medications": "اتضافت للأدوية",
  "Choose a time.": "اختار الوقت.",
  "Choose a date and time.": "اختار التاريخ والوقت.",
- "Check the reading, the number looks wrong.": "راجع القراءة، الرقم شكله غلط."
+ "Check the reading, the number looks wrong.": "راجع القراءة، الرقم شكله غلط.",
+ "Health Report": "التقرير الصحي",
+ "Daily Symptoms": "الأعراض اليومية",
+ "Log a Symptom": "سجّل عرض",
+ "Log a symptom": "سجّل عرض"
 };
 
 // tr('Save') من القاموس، أو tr('English', 'عربي') مباشرة
