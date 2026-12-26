@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
   Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
+  Thermometer, HeartPulse,
 } from 'lucide-react';
 import { TEAL, Field, Top } from './ui.jsx';
 import { getTheme, setTheme } from './theme.js';
@@ -36,10 +37,10 @@ const Logo = ({ size = 64 }) => (
   </div>
 );
 
-function Chart({ data, color = '#0d9488', min, max }) {
+function Chart({ data, color = '#0d9488', min, max, pad = 10 }) {
   if (data.length < 2) return <p className="text-sm text-slate-400 py-8 text-center">{tr("Add two readings to see a trend.")}</p>;
   const W = 300, H = 110;
-  const lo = min ?? Math.min(...data) - 10, hi = max ?? Math.max(...data) + 10;
+  const lo = min ?? Math.min(...data) - pad, hi = max ?? Math.max(...data) + pad;
   const pts = data.map((v, i) => [(i / (data.length - 1)) * W, H - ((v - lo) / (hi - lo)) * H]);
   const line = pts.map((p) => p.join(',')).join(' ');
   return (
@@ -57,6 +58,8 @@ export default function App() {
   const [meds, setMeds] = useLocal('meds', []);
   const [bp, setBp] = useLocal('bp', []);
   const [sugar, setSugar] = useLocal('sugar', []);
+  const [temp, setTemp] = useLocal('temp', []);
+  const [pulse, setPulse] = useLocal('pulse', []);
   const [appts, setAppts] = useLocal('appts', []);
   const [contacts, setContacts] = useLocal('contacts', []);
   const [toast, setToast] = useState('');
@@ -120,7 +123,7 @@ export default function App() {
     e.target.value = '';
     if (!file) return;
     try {
-      const lists = ['chat', 'meds', 'bp', 'sugar', 'appts', 'contacts', 'rx'];
+      const lists = ['chat', 'meds', 'bp', 'sugar', 'temp', 'pulse', 'appts', 'contacts', 'rx'];
       const entries = Object.entries(JSON.parse(await file.text()));
       const valid = entries.length && entries.every(([k, v]) => {
         if (!k.startsWith('caremate2:')) return false;
@@ -166,6 +169,8 @@ export default function App() {
     prescriptions: byDate(rx).slice(0, 10).map(({ date, doctor, diagnosis, text, found }) => ({ date, doctor, diagnosis, text, medicines: found?.map((m) => `${m.name} ${m.dosage} ${m.instructions}`) })),
     systolicReadings: bp,
     sugarReadings: sugar,
+    temperatureReadings: temp,
+    pulseReadings: pulse,
   };
   const addFromRx = (found) => setMeds((cur) => [...cur, ...found.map((m, i) => ({ id: Date.now() + i, name: m.name.trim(), dosage: m.dosage || '1 Tablet', note: m.instructions || '', freq: 'Daily', time: m.time, done: {} }))]);
 
@@ -245,6 +250,10 @@ export default function App() {
             <div className="rounded-xl bg-rose-50 p-3"><p className="text-xl font-bold text-rose-500">{doneCount}/{meds.length}</p><p className="text-xs text-slate-500">{tr("Taken")}</p></div>
             <div className="rounded-xl bg-amber-50 p-3"><p className="text-xl font-bold text-amber-600">{bp.at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Pressure")}</p></div>
             <div className="rounded-xl bg-sky-50 p-3"><p className="text-xl font-bold text-sky-600">{sugar.at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Sugar")}</p></div>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+            <div className="rounded-xl bg-orange-50 p-3"><p className="text-xl font-bold text-orange-600">{temp.at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> °C</span></p><p className="text-xs text-slate-500">{tr("Temperature")}</p></div>
+            <div className="rounded-xl bg-violet-50 p-3"><p className="text-xl font-bold text-violet-600">{pulse.at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> bpm</span></p><p className="text-xs text-slate-500">{tr("Pulse (HR)")}</p></div>
           </div>
         </div>
         <div className="mx-5 mt-5">
@@ -361,18 +370,21 @@ export default function App() {
     const add = (e) => {
       e.preventDefault();
       const bad = (v, lo, hi) => v && !(Number(v) >= lo && Number(v) <= hi);
-      if (bad(form.bp, 40, 300) || bad(form.sugar, 10, 1000)) return say('Check the reading, the number looks wrong.');
+      if (bad(form.bp, 40, 300) || bad(form.sugar, 10, 1000) || bad(form.temp, 30, 45) || bad(form.pulse, 25, 250)) return say('Check the reading, the number looks wrong.');
+      if (!form.bp && !form.sugar && !form.temp && !form.pulse) return say('Enter at least one reading.');
       if (form.bp) setBp([...bp, Number(form.bp)].slice(-14));
       if (form.sugar) setSugar([...sugar, Number(form.sugar)].slice(-14));
-      if (!form.bp && !form.sugar) return say('Enter at least one reading.');
+      if (form.temp) setTemp([...temp, Number(form.temp)].slice(-14));
+      if (form.pulse) setPulse([...pulse, Number(form.pulse)].slice(-14));
       setForm({}); say('Reading added');
     };
-    const Card = ({ title, icon: I, val, unit, data, color, goal }) => (
+    const Card = ({ title, icon: I, val, unit, data, color, goal, pad, note }) => (
       <div className="rounded-2xl bg-white p-4 shadow-sm">
         <div className="flex justify-between items-center"><p className="font-semibold text-slate-800 flex items-center gap-2"><I className="w-4 h-4" style={{ color }} />{tr(title)}</p><span className="text-xs bg-teal-50 text-teal-700 rounded-full px-2 py-0.5">{tr("Latest")}</span></div>
         <p className="text-3xl font-bold mt-1">{val}<span className="text-sm font-normal text-slate-500 ml-1">{unit}</span></p>
         {data.length > 0 && goal > 0 && data.at(-1) > goal && <p role="alert" className="mt-2 rounded-xl bg-amber-50 p-2 text-xs text-amber-800">{tr('Above the target you set. Check with your doctor. If you feel unwell, call 123.', 'أعلى من الهدف اللي حددته. راجع الدكتور، ولو حاسس بتعب اتصل بـ 123.')}</p>}
-        <Chart data={data} color={color} />
+        {data.length > 0 && note && <p role="alert" className="mt-2 rounded-xl bg-amber-50 p-2 text-xs text-amber-800">{tr(note)}</p>}
+        <Chart data={data} color={color} pad={pad} />
       </div>
     );
     body = (
@@ -386,6 +398,8 @@ export default function App() {
           <h2 className="font-bold">{tr('Readings, oldest to newest', 'القراءات من الأقدم للأحدث')}</h2>
           <p>{tr('Systolic BP')}: {bp.join(' , ') || '—'}</p>
           <p>{tr('Blood Sugar')}: {sugar.join(' , ') || '—'}</p>
+          <p>{tr('Temperature (°C)')}: {temp.join(' , ') || '—'}</p>
+          <p>{tr('Pulse (bpm)')}: {pulse.join(' , ') || '—'}</p>
         </div>
         <div className="print:hidden">
         <Top title="Health Metrics" />
@@ -393,11 +407,15 @@ export default function App() {
           <button onClick={() => window.print()} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Doctor report (PDF)', 'تقرير للدكتور (PDF)')}</button>
           <Card title="Systolic BP" icon={Activity} val={bp.at(-1) ?? '—'} unit="mmHg" data={bp} color="#0d9488" goal={Number(profile.bpGoal)} />
           <Card title="Blood Sugar" icon={Droplet} val={sugar.at(-1) ?? '—'} unit="mg/dL" data={sugar} color="#0284c7" goal={Number(profile.sugarGoal)} />
+          <Card title="Temperature" icon={Thermometer} val={temp.at(-1) ?? '—'} unit="°C" data={temp} color="#ea580c" pad={0.5} note={temp.at(-1) >= 38 ? '38 °C or more is a fever. Check with your doctor. If you feel unwell, call 123.' : ''} />
+          <Card title="Pulse (HR)" icon={HeartPulse} val={pulse.at(-1) ?? '—'} unit="bpm" data={pulse} color="#7c3aed" pad={10} />
           <form onSubmit={add} className="rounded-2xl bg-white p-4 shadow-sm space-y-3">
             <p className="font-semibold text-slate-800">{tr("Add Reading")}</p>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Systolic (mmHg)" type="number" value={form.bp || ''} onChange={(e) => setForm({ ...form, bp: e.target.value })} />
               <Field label="Sugar (mg/dL)" type="number" value={form.sugar || ''} onChange={(e) => setForm({ ...form, sugar: e.target.value })} />
+              <Field label="Temperature (°C)" type="number" step="0.1" inputMode="decimal" value={form.temp || ''} onChange={(e) => setForm({ ...form, temp: e.target.value })} />
+              <Field label="Pulse (bpm)" type="number" inputMode="numeric" value={form.pulse || ''} onChange={(e) => setForm({ ...form, pulse: e.target.value })} />
             </div>
             <button className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Plus className="w-5 h-5" /> {tr("Add Reading")}</button>
           </form>
@@ -563,7 +581,7 @@ export default function App() {
             </div>
           ) : page === 'Help & Support' ? (
             <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3 text-sm text-slate-600 leading-relaxed">
-              <p>{tr('CareMate helps you organise your medicines, appointments and health readings in one place. It reminds you of doses, records blood pressure and sugar, keeps your medical history, and has an SOS button and an AI assistant. It does not replace your doctor.', 'CareMate بيساعدك تنظم أدويتك ومواعيدك وقياساتك الصحية في مكان واحد. بيفكرك بالجرعات، وبيسجل الضغط والسكر، وبيحفظ تاريخك المرضي، وفيه زر SOS ومساعد ذكي. ومش بديل عن الدكتور.')}</p>
+              <p>{tr('CareMate helps you organise your medicines, appointments and health readings in one place. It reminds you of doses, records blood pressure, sugar, temperature and pulse, keeps your medical history, and has an SOS button and an AI assistant. It does not replace your doctor.', 'CareMate بيساعدك تنظم أدويتك ومواعيدك وقياساتك الصحية في مكان واحد. بيفكرك بالجرعات، وبيسجل الضغط والسكر والحرارة والنبض، وبيحفظ تاريخك المرضي، وفيه زر SOS ومساعد ذكي. ومش بديل عن الدكتور.')}</p>
             </div>
           ) : (
             <div className="space-y-3">
