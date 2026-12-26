@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // البحث في قاعدة الأدوية المصرية (CC0) — من غير أي ذكاء اصطناعي ولا مفتاح.
 // المصدر: github.com/karem505/egyptian-drug-database — 25 ألف دواء مسجل في مصر،
 // بأسماء عربية وإنجليزية والمادة الفعالة والشركة والسعر.
@@ -5,9 +6,31 @@
 
 let RECS = null;
 let loading = null;
+let lastSource = '';
+let requestOrigin = '';
 
-// الملف بيتقرا من نفس الموقع مرة واحدة ويفضل في الذاكرة
-const origin = () => process.env.SITE_ORIGIN || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${process.env.PORT || 3000}`);
+export const setOrigin = (o) => { if (o) requestOrigin = o; };
+export const dbSource = () => lastSource;
+
+// الملف بيتقرا مرة واحدة ويفضل في الذاكرة: من الديسك لو موجود، وإلا من نفس الموقع
+const origin = () => requestOrigin || process.env.SITE_ORIGIN || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${process.env.PORT || 3000}`);
+
+function readLocal() {
+  const paths = [
+    `${process.cwd()}/public/eg-drugs.txt`,
+    `${process.cwd()}/eg-drugs.txt`,
+    '/var/task/public/eg-drugs.txt',
+    '/var/task/eg-drugs.txt',
+  ];
+  try { paths.push(new URL('../public/eg-drugs.txt', import.meta.url).pathname); } catch {}
+  for (const path of paths) {
+    try {
+      const text = readFileSync(path, 'utf8');
+      if (text.length > 1000) return text;
+    } catch {}
+  }
+  return null;
+}
 
 const NOISE = /\b\d+(?:[.,]\d+)?\b|\b(?:f\.?c\.?|tabs?|caps?|susp|syr|pd|for|oral|iv|im|amp|vials?|mg|gm|g|ml|mcg|iu|sachets?|sach|supp|cream|oint|gel|lotion|drops?|inhaler|spray|n\/a|pack|box|strip|blister)\b\.?/gi;
 
@@ -32,9 +55,14 @@ async function load() {
   if (RECS) return RECS;
   if (!loading) {
     loading = (async () => {
-      const res = await fetch(`${origin()}/eg-drugs.txt`, { signal: AbortSignal.timeout(15000) });
-      if (!res.ok) throw new Error(`drugs ${res.status}`);
-      const text = await res.text();
+      let text = readLocal();
+      lastSource = text ? 'file' : '';
+      if (!text) {
+        const res = await fetch(`${origin()}/eg-drugs.txt`, { signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw new Error(`drugs ${res.status}`);
+        text = await res.text();
+        lastSource = 'http';
+      }
       const recs = [];
       for (const line of text.split('\n')) {
         if (!line) continue;

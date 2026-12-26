@@ -1,6 +1,6 @@
 // مسار الذكاء الاصطناعي. بيشتغل على السيرفر بس، عشان مفتاح الـ API ما يظهرش في المتصفح.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { matchEgyptian, searchEgyptian } from './meds.js';
+import { matchEgyptian, searchEgyptian, setOrigin, dbSource } from './meds.js';
 
 const MAX_BODY = 8 * 1024 * 1024;
 const PER_MINUTE = 30; // كل جملة صوتية بطلب لوحدها
@@ -361,6 +361,10 @@ export async function handleAI(req, res) {
     // طلبات JSON بس، عشان مواقع تانية ما تقدرش تستخدم المسار من المتصفح
     if (!String(req.headers['content-type']).startsWith('application/json')) throw new HttpError(415, 'bad_request');
     if (limited(clientIp(req))) throw new HttpError(429, 'rate_limit');
+    try {
+      const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
+      setOrigin(`${proto}://${req.headers.host}`);
+    } catch {}
     const body = await readBody(req);
     // البحث بالاسم: من غير أي موديل، عشان يشتغل حتى لو حد القراءة خلص
     if (body.task === 'lookup') {
@@ -370,7 +374,7 @@ export async function handleAI(req, res) {
       for (const eg of await searchEgyptian(term, 6)) {
         matches.push({ name: eg.name, ar: eg.ar, ingredient: eg.ingredient, manufacturer: eg.manufacturer, strength: eg.strength, form: eg.form, price: eg.price, source: 'Egyptian drug database' });
       }
-      if (matches.length >= 5) return send(200, { matches: matches.slice(0, 5) });
+      if (matches.length >= 5) return send(200, { matches: matches.slice(0, 5), db: dbSource() });
       const approx = await rx(`${RX}/approximateTerm.json?term=${encodeURIComponent(term)}&maxEntries=12`);
       const q = term.toLowerCase().replace(/[^a-z0-9]/g, '');
       for (const c of (approx?.approximateGroup?.candidate || [])) {
