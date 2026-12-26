@@ -1,5 +1,5 @@
 /* CareMate PWA service worker. API requests are deliberately never cached. */
-const CACHE_NAME = 'caremate-shell-v1';
+const CACHE_NAME = 'caremate-shell-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -43,6 +43,12 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('notificationclick', (event) => {
+  const data = event.notification.data || {};
   event.notification.close();
-  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((list) => (list[0] ? list[0].focus() : self.clients.openWindow('/'))));
+  const target = event.action === 'taken' && data.medId ? `/?taken=${encodeURIComponent(data.medId)}` : '/';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.includes(self.location.origin));
+    if (open) { if (event.action === 'taken') open.postMessage({ type: 'taken', medId: data.medId }); return open.focus(); }
+    return self.clients.openWindow(target);
+  }));
 });

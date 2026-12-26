@@ -15,6 +15,8 @@ export const RELEASES = [
       ['Change your password from inside the account, and every other device signed in to it is signed out', 'غيّر باسوردك من جوه الحساب، وأي جهاز تاني داخل عليه بيتسجل خروجه'],
       ['8 recovery codes made with the account and shown once: if you forget the password, one code sets a new one without waiting for anyone', '٨ كودات استرجاع بتتعمل مع الحساب وبتظهر مرة واحدة: لو نسيت الباسورد، كود واحد بيعمل واحد جديد من غير ما تستنى حد'],
       ['Each code works once and only its hash is stored, and you can make a fresh set from Settings with your current password', 'كل كود بيشتغل مرة واحدة وبيتخزن هاشه بس، وتقدر تعمل مجموعة جديدة من الإعدادات بباسوردك الحالي'],
+      ['Overdue doses: a red card on the home screen lists every dose that passed its time and was not taken, with one tap to mark it taken', 'الجرعات المتأخرة: كارت أحمر في الرئيسية بيعرض كل جرعة فات ميعادها وماخدتهاش، وبضغطة واحدة تعلّمها اتاخدت'],
+      ['Device notifications: one at the dose time, then an overdue reminder every 30 minutes until you mark it taken, with a "I took it" button on the notification itself', 'إشعارات على الجهاز: واحد في ميعاد الجرعة، وبعده تنبيه متأخر كل نص ساعة لحد ما تعلّمها اتاخدت، ومعاه زرار «خدتها» في الإشعار نفسه'],
     ],
   },
   {

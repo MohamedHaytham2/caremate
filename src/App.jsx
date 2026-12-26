@@ -120,13 +120,21 @@ export default function App({ session }) {
   const [skipFor, setSkipFor] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
+  // جاية من زرار "خدتها" في الإشعار: بنعلّم الجرعة إنها اتاخدت
+  useEffect(() => {
+    const taken = new URLSearchParams(window.location.search).get('taken');
+    if (!taken) return;
+    setMeds((cur) => cur.map((m) => (String(m.id) === taken ? { ...m, done: { ...(m.done || {}), [today()]: true } } : m)));
+    window.history.replaceState({}, '', window.location.pathname);
+  }, []);
+
   // هل الحساب ده مسؤول التطبيق؟ بنسأل مرة واحدة بعد الدخول
   useEffect(() => {
     if (session?.state !== 'in') return;
     adminState().then((d) => setIsAdmin(!!d.admin)).catch(() => setIsAdmin(false));
   }, [session?.state]);
 
-  // إشعارات الأدوية: بتشتغل طول ما التطبيق مفتوح
+  // إشعارات الأدوية: الميعاد، وبعد كده تنبيه متأخر كل نص ساعة لحد ما تتاخد الجرعة
   const [perm, setPerm] = useState(() => (window.Notification ? Notification.permission : 'unsupported'));
   useEffect(() => {
     if (perm !== 'granted') return;
@@ -134,24 +142,45 @@ export default function App({ session }) {
       const now = new Date(), day = today(), mins = now.getHours() * 60 + now.getMinutes();
       let sent = {};
       try { sent = JSON.parse(localStorage.getItem('caremate2:notified')) || {}; } catch {}
+      let changed = false;
       for (const m of meds) {
+        if (!m.time || !m.id) continue;
+        if (m.freq === 'As needed') continue;
+        if (m.freq === 'Weekly' && new Date(Number(m.id)).getDay() !== now.getDay()) continue;
+        if (m.done && m.done[day]) continue;
         const [h, min] = String(m.time).split(':').map(Number);
         const late = mins - (h * 60 + min);
+        if (late < 0 || late > 12 * 60) continue;
+        const overdue = late >= 30;
         const key = `${m.id}@${m.time}`;
-        if (m.freq === 'As needed' || (m.freq === 'Weekly' && new Date(m.id).getDay() !== now.getDay())) continue;
-        if (!(late >= 0 && late <= 30) || m.done[day] || sent[key] === day) continue;
-        sent[key] = day;
-        try { localStorage.setItem('caremate2:notified', JSON.stringify(sent)); } catch {}
-        const title = tr('Medicine time', 'ميعاد الدوا');
-        const options = { body: `${m.name} - ${m.dosage}`, icon: '/icons/icon-192.png', tag: key };
+        const last = Number(sent[key] || 0);
+        if (last && now.getTime() - last < (overdue ? 30 * 60 * 1000 : 24 * 60 * 60 * 1000)) continue;
+        sent[key] = now.getTime();
+        changed = true;
+        const hours = Math.floor(late / 60), minsLeft = late % 60;
+        const howLate = hours ? `${hours} ${tr('h', 'س')} ${minsLeft} ${tr('m', 'د')}` : `${minsLeft} ${tr('m', 'د')}`;
+        const title = overdue
+          ? `${tr('Overdue dose', 'جرعة متأخرة')}: ${m.name}`
+          : `${tr('Medicine time', 'ميعاد الدوا')}: ${m.name}`;
+        const options = {
+          body: overdue ? `${m.dosage} · ${tr('late by', 'متأخرة')} ${howLate}` : `${m.dosage} · ${fmt12(m.time)}`,
+          icon: '/icons/icon-192.png',
+          badge: '/icons/icon-192.png',
+          tag: `dose-${m.id}`,
+          renotify: true,
+          requireInteraction: overdue,
+          data: { medId: String(m.id), day },
+          actions: [{ action: 'taken', title: tr('I took it', 'خدتها') }],
+        };
         try {
           const reg = await navigator.serviceWorker?.getRegistration();
           if (reg) await reg.showNotification(title, options); else new Notification(title, options);
         } catch {}
       }
+      if (changed) { try { localStorage.setItem('caremate2:notified', JSON.stringify(sent)); } catch {} }
     };
     check();
-    const timer = setInterval(check, 30000);
+    const timer = setInterval(check, 60 * 1000);
     return () => clearInterval(timer);
   }, [meds, perm]);
   const enableNotifications = async () => setPerm(await Notification.requestPermission());
@@ -452,6 +481,27 @@ export default function App({ session }) {
         </div>
         <div className="mx-5 mt-5">
           <div className="flex justify-between mb-2"><p className="font-semibold text-slate-800">{tr("Upcoming Reminders")}</p><button onClick={() => go('reminders')} className="text-sm text-teal-600">{tr("See all")}</button></div>
+          {(() => {
+            const now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), day = today();
+            const late = meds.filter((m) => {
+              if (!m.time || m.freq === 'As needed' || (m.done && m.done[day])) return false;
+              if (m.freq === 'Weekly' && new Date(Number(m.id)).getDay() !== now.getDay()) return false;
+              const [h, min] = String(m.time).split(':').map(Number);
+              return mins - (h * 60 + min) >= 30;
+            });
+            if (!late.length) return null;
+            return (
+              <div role="alert" className="mb-2 rounded-xl bg-red-50 p-3 ring-1 ring-red-200">
+                <p className="text-sm font-semibold text-red-700">{tr('Overdue doses', 'جرعات متأخرة')} ({late.length})</p>
+                {late.slice(0, 3).map((m) => (
+                  <div key={m.id} className="mt-1 flex items-center gap-2">
+                    <span className="flex-1 text-sm text-slate-700" dir="auto">{m.name} · {m.dosage} · {fmt12(m.time)}</span>
+                    <button onClick={() => logDose(m, day, 'taken')} className="rounded-full bg-teal-600 px-3 py-1 text-xs font-semibold text-white">{tr('I took it', 'خدتها')}</button>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
           {next.length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-500">{tr(meds.length ? 'All doses taken for today.' : 'No medications yet.')}</p>}
           {next.slice(0, 3).map((m) => (
             <div key={m.id} className="flex items-center gap-3 rounded-xl bg-white p-3 mb-2 shadow-sm">
