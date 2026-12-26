@@ -23,6 +23,7 @@ import Journey from './Journey.jsx';
 import Family from './Family.jsx';
 import Vaccines from './Vaccines.jsx';
 import Lifestyle from './Lifestyle.jsx';
+import Documents from './Documents.jsx';
 import { prefixFor, activeId, activeProfile, loadProfiles, setActive } from './family.js';
 import SharedView from './SharedView.jsx';
 import { localCheck } from './interactions-data.js';
@@ -86,6 +87,7 @@ export default function App({ session }) {
   const [resp, setResp] = useLocal('resp', []);
   const [vaccines, setVaccines] = useLocal('vaccines', []);
   const [life, setLife] = useLocal('life', {});
+  const [documents, setDocuments] = useLocal('documents', []);
   const [lifeGoals, setLifeGoals] = useLocal('lifeGoals', { water: 2000, steps: 8000, activity: 30, sleep: 7 });
   const [appts, setAppts] = useLocal('appts', []);
   const [contacts, setContacts] = useLocal('contacts', []);
@@ -635,6 +637,10 @@ export default function App({ session }) {
     <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={() => go('profile')} say={say} />
   );
 
+  if (screen === 'documents') body = (
+    <Documents list={documents} setList={setDocuments} onBack={() => go('profile')} say={say} />
+  );
+
   if (screen === 'lifestyle') body = (
     <Lifestyle life={life} setLife={setLife} goals={lifeGoals} setGoals={setLifeGoals} checkins={checkins} setCheckins={setCheckins} onBack={() => go('profile')} say={say} />
   );
@@ -854,7 +860,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />
