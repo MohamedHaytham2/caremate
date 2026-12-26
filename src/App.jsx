@@ -23,6 +23,7 @@ import DoctorAccess from './DoctorAccess.jsx';
 import DoctorDesk, { DoctorInvite } from './DoctorDesk.jsx';
 import Admin from './Admin.jsx';
 import Security, { ResetPassword, NewCodes } from './Security.jsx';
+import ImportReadings from './Import.jsx';
 import ActivityLog from './Activity.jsx';
 import { adminState } from './portal.js';
 import Journey from './Journey.jsx';
@@ -327,6 +328,36 @@ export default function App({ session }) {
     adherence: (() => { const a = adherenceFor(meds, todayStr().slice(0, 8) + '01', todayStr()); return { thisMonthPct: a.pct, perMedication: a.per.map((p) => ({ name: p.name, pct: p.pct, missed: p.missed, skipped: p.skipped })) }; })(),
     recentSymptoms: [...symptoms].sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`)).slice(0, 10).map(({ date, time, symptom, name, severity, regions, duration, durationUnit, notes }) => ({ date, time, symptom: symptom === 'other' ? name : symptom, severity, regions, duration: duration === '' ? null : `${duration} ${durationUnit}`, notes })),
   };
+  // استيراد قراءات من ملف جهاز: بنضيف الجديد بس، ومن غير تكرار
+  const importReadings = (grouped) => {
+    let added = 0;
+    const stamp = () => `${today()} ${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
+    const merge = (arr, items) => {
+      const out = [...(arr || [])];
+      for (const it of items || []) {
+        if (out.some((x) => String(x.at || x.date || '').slice(0, 10) === it.date && String(x.v) === String(it.value))) continue;
+        out.push({ v: it.value, at: `${it.date} 00:00`, date: it.date, imported: true });
+        added += 1;
+      }
+      return out.slice(-400);
+    };
+    if (grouped.bp) setBp(merge(bp, grouped.bp));
+    if (grouped.sugar) setSugar(merge(sugar, grouped.sugar));
+    if (grouped.temp) setTemp(merge(temp, grouped.temp));
+    if (grouped.pulse) setPulse(merge(pulse, grouped.pulse));
+    if (grouped.oxygen) setOxygen(merge(oxygen, grouped.oxygen));
+    if (grouped.resp) setResp(merge(resp, grouped.resp));
+    if (grouped.weight || grouped.steps) {
+      setLife((cur) => {
+        const next = { ...(cur || {}) };
+        for (const it of grouped.weight || []) { next[it.date] = { ...(next[it.date] || {}), weight: it.value }; added += 1; }
+        for (const it of grouped.steps || []) { next[it.date] = { ...(next[it.date] || {}), steps: it.value }; added += 1; }
+        return next;
+      });
+    }
+    return added;
+  };
+
   const addFromRx = (found) => setMeds((cur) => [...cur, ...found.map((m, i) => ({ id: Date.now() + i, name: m.name.trim(), dosage: m.dosage || '1 Tablet', note: m.instructions || '', freq: 'Daily', time: m.time, done: {} }))]);
 
   const nav = [['home', Home, 'Home'], ['meds', Pill, 'Medications'], ['metrics', FileText, 'Reports'], ['profile', User, 'Profile']];
@@ -725,6 +756,7 @@ export default function App({ session }) {
   if (screen === 'doctorAccess') body = <DoctorAccess onBack={() => go('doctor')} say={say} />;
   if (screen === 'activity') body = <ActivityLog onBack={() => go('profile')} />;
   if (screen === 'security') body = <Security onBack={() => go('profile')} say={say} />;
+  if (screen === 'import') body = <ImportReadings onImport={importReadings} onBack={() => go('trends')} say={say} />;
   if (screen === 'admin') body = <Admin onBack={() => go('profile')} say={say} />;
 
   if (screen === 'doctor') body = (
@@ -732,7 +764,7 @@ export default function App({ session }) {
   );
 
   if (screen === 'trends') body = (
-    <Trends vitals={{ bp, sugar, temp, pulse, oxygen, resp }} life={life} symptoms={symptoms} meds={sorted} onBack={() => go('profile')} />
+    <Trends vitals={{ bp, sugar, temp, pulse, oxygen, resp }} life={life} symptoms={symptoms} meds={sorted} onBack={() => go('profile')} onImport={() => go('import')} />
   );
 
   if (screen === 'documents') body = (
@@ -1003,7 +1035,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />

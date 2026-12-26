@@ -4,9 +4,19 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.5';
+export const VERSION = '1.6';
 
 export const RELEASES = [
+  {
+    v: '1.6',
+    date: '2026-12-26',
+    title: ['Phase 3: readings from your own device', 'المرحلة الثالثة: قراءات من جهازك'],
+    items: [
+      ['Import from a watch, a blood-pressure cuff or a health app: open the CSV or JSON export, or paste the rows, and see exactly what was read before anything is saved', 'استيراد من ساعة أو جهاز ضغط أو تطبيق صحي: افتح ملف CSV أو JSON، أو الزق السطور، وشوف اللي اتقرا بالظبط قبل أي حفظ'],
+      ['It understands date + type + value, or date with systolic and diastolic, and sorts them into pressure, sugar, temperature, pulse, oxygen, breathing, weight and steps', 'بيفهم التاريخ والنوع والقيمة، أو التاريخ مع الانقباضي والانبساطي، وبيوزعهم على الضغط والسكر والحرارة والنبض والأكسجين والتنفس والوزن والخطوات'],
+      ['Duplicates are skipped, and imported readings appear on the trends board with the rest', 'التكرار بيتخطى، والقراءات المستوردة بتظهر على لوحة التغيرات مع الباقي'],
+    ],
+  },
   {
     v: '1.5',
     date: '2026-12-26',

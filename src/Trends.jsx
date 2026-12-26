@@ -2,7 +2,7 @@
 // وبتقول اللي اتغير بشكل يستاهل تسأل عنه الدكتور — من غير أي تشخيص أو تقييم طبي.
 import { tr, LANG } from './i18n.js';
 import React, { useMemo, useState } from 'react';
-import { Activity, Droplet, Scale, Stethoscope, Pill, AlertTriangle, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Activity, Droplet, Scale, Stethoscope, Pill, AlertTriangle, TrendingUp, TrendingDown, Minus, ChevronRight } from 'lucide-react';
 import { Top } from './ui.jsx';
 import { adherenceFor, todayStr } from './adherence.js';
 
@@ -23,7 +23,7 @@ function Spark({ data, color }) {
   );
 }
 
-export default function Trends({ vitals = {}, life = {}, symptoms = [], meds = [], onBack }) {
+export default function Trends({ vitals = {}, life = {}, symptoms = [], meds = [], onBack, onImport }) {
   const [days, setDays] = useState(30);
   const from = shift(todayStr(), -(days - 1));
 
@@ -73,6 +73,15 @@ export default function Trends({ vitals = {}, life = {}, symptoms = [], meds = [
     <div className="pb-10">
       <Top title="Health trends" onBack={onBack} />
       <div className="px-5 space-y-3 md:max-w-lg md:mx-auto">
+        {onImport && (
+          <button onClick={onImport} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-start shadow-sm">
+            <span>
+              <span className="block font-semibold text-slate-800">{tr('Import readings from a device', 'استورد قراءات من جهاز')}</span>
+              <span className="block text-xs text-slate-500">{tr('A CSV or JSON file from a watch, a cuff or a health app', 'ملف CSV أو JSON من ساعة أو جهاز ضغط أو تطبيق صحي')}</span>
+            </span>
+            <ChevronRight className="w-5 h-5 text-teal-600" />
+          </button>
+        )}
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="text-sm text-slate-600">{tr('Period', 'الفترة')}</p>
           <div className="mt-1 flex gap-2">
