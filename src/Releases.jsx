@@ -4,11 +4,20 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = 'v5';
+export const VERSION = '1.5';
 
 export const RELEASES = [
   {
-    v: 'v5',
+    v: '1.5',
+    date: '2026-12-26',
+    title: ['Versioning and What\'s new', 'الإصدارات وصفحة الجديد'],
+    items: [
+      ['The app now carries a version number, shown on the profile', 'التطبيق بقى ليه رقم إصدار، ظاهر في حسابي'],
+      ['A What\'s new screen lists every release with its date and what it added', 'صفحة "الجديد" فيها كل إصدار بتاريخه واللي اتضاف فيه'],
+    ],
+  },
+  {
+    v: '1.4',
     date: '2026-12-26',
     title: ['Medication adherence', 'الالتزام بالأدوية'],
     items: [
@@ -19,7 +28,7 @@ export const RELEASES = [
     ],
   },
   {
-    v: 'v4',
+    v: '1.3',
     date: '2026-12-26',
     title: ['Labs and imaging', 'التحاليل والأشعة'],
     items: [
@@ -29,7 +38,7 @@ export const RELEASES = [
     ],
   },
   {
-    v: 'v3',
+    v: '1.2',
     date: '2026-12-26',
     title: ['Health report with PDF', 'التقرير الصحي وPDF'],
     items: [
@@ -39,7 +48,7 @@ export const RELEASES = [
     ],
   },
   {
-    v: 'v2',
+    v: '1.1',
     date: '2026-12-26',
     title: ['Daily symptoms', 'الأعراض اليومية'],
     items: [
@@ -49,7 +58,7 @@ export const RELEASES = [
     ],
   },
   {
-    v: 'v1',
+    v: '1.0',
     date: '2026-12-26',
     title: ['Accounts', 'الحسابات'],
     items: [
