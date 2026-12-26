@@ -48,6 +48,7 @@ export const doctorNote = (id, text) => post('/api/doctor', { action: 'note', id
 export const adminState = () => call('/api/admin');
 export const adminActivate = (code) => post('/api/admin', { action: 'activate', code });
 export const adminStepDown = () => post('/api/admin', { action: 'stepdown' });
+export const adminDeleteAccount = (id) => post('/api/admin', { action: 'delete-account', id });
 export const activityLog = () => call('/api/audit');
 
 // المجالات اللي المريض بيوافق عليها

@@ -2,9 +2,9 @@
 // ومابتفتحش أي بيانات صحية ومابتغيّرش أي موافقة. التفعيل بكود مرة واحدة.
 import { tr, LANG } from './i18n.js';
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, Users, Stethoscope, KeyRound, HardDrive, LogOut, Ban, Activity } from 'lucide-react';
+import { ShieldCheck, Users, Stethoscope, KeyRound, HardDrive, LogOut, Ban, Activity, Trash2 } from 'lucide-react';
 import { TEAL, Top, Field } from './ui.jsx';
-import { adminState, adminActivate, adminStepDown, portalError } from './portal.js';
+import { adminState, adminActivate, adminStepDown, adminDeleteAccount, portalError } from './portal.js';
 
 const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const kb = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -31,6 +31,7 @@ export default function Admin({ onBack, say }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [wipe, setWipe] = useState('');
 
   const load = async () => {
     try { setState(await adminState()); }
@@ -44,6 +45,13 @@ export default function Admin({ onBack, say }) {
     try { setState(await adminActivate(code)); setCode(''); say(tr('Admin access is on for this account.', 'دخول المسؤول اتفعّل على الحساب ده.')); }
     catch (e2) { setErr(portalError(e2.code)); }
     setBusy(false);
+  };
+
+  const removeAccount = async (id) => {
+    if (wipe !== id) { setWipe(id); return; }
+    setWipe('');
+    try { setState(await adminDeleteAccount(id)); say(tr('Account deleted with its data.', 'الحساب اتمسح مع بياناته.')); }
+    catch (e) { setErr(portalError(e.code)); }
   };
 
   const stepDown = async () => {
@@ -111,10 +119,12 @@ export default function Admin({ onBack, say }) {
                   <p dir="ltr" className="text-xs text-slate-500">{kb(r.dataBytes)}</p>
                   <p className="text-[10px] text-slate-400">{when(r.createdAt)}</p>
                 </div>
+                <button onClick={() => removeAccount(r.id)} aria-label={tr('Delete account', 'امسح الحساب')} className={`shrink-0 rounded-full p-2 ${wipe === r.id ? 'bg-red-600 text-white' : 'bg-red-50 text-red-600'}`}><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             ))}
           </div>
           <p className="mt-2 text-[11px] text-slate-400">{tr('Emails are masked. The dashboard never opens a health record.', 'الإيميلات متخفي جزء منها. اللوحة مابتفتحش سجل صحي.')}</p>
+          <p className="mt-1 text-[11px] text-red-500">{tr('The bin deletes the account, its data and its doctor consents for good. Tap it twice.', 'سلة المسح بتمسح الحساب وبياناته وموافقات الدكاترة بتاعته نهائي. دوس مرتين.')}</p>
         </div>
 
         <div className="rounded-2xl bg-white p-4 shadow-sm">

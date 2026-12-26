@@ -1,7 +1,7 @@
 // لوحة الإدارة: لصاحب التطبيق بس. بتوري أرقام التشغيل والحسابات والدعوات،
 // ومابتقراش أي بيانات صحية ومابتغيّرش أي موافقة. التفعيل بكود مرة واحدة.
 import { createHash } from 'node:crypto';
-import { get, set } from './store.js';
+import { get, set, del } from './store.js';
 import { send, readJson, limited, clientIp } from './http.js';
 import { currentUser } from './auth.js';
 import { logEvent } from './audit.js';
@@ -17,6 +17,25 @@ const DAY = 24 * 60 * 60 * 1000;
 
 const sha = (v) => createHash('sha256').update(String(v).trim().toUpperCase()).digest('hex');
 const envEmails = () => String(process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+
+// مسح حساب بالكامل: بياناته، موافقاته (كمريض أو كدكتور)، جلساته، سجل تغييراته،
+// وإشعاراته. بيستخدمه صاحب التطبيق بس، وكل مسح بيتسجل في سجله.
+const ALL_INV = 'cm:docall';
+async function purgeAccount(id) {
+  const invIds = [...new Set([...((await get(`cm:docinvs:${id}`)) || []), ...((await get(`cm:docof:${id}`)) || [])])];
+  for (const invId of invIds) await del(`cm:docinv:${invId}`);
+  await set(ALL_INV, ((await get(ALL_INV)) || []).filter((x) => !invIds.includes(x)));
+  await del(`cm:docinvs:${id}`);
+  await del(`cm:docof:${id}`);
+  const user = await get(`cm:user:${id}`);
+  if (user && user.email) await del(`cm:email:${String(user.email).toLowerCase()}`);
+  for (const k of ['cm:data', 'cm:recovery', 'cm:audit', 'cm:push', 'cm:verify', 'cm:reset']) await del(`${k}:${id}`);
+  await set('cm:pushall', ((await get('cm:pushall')) || []).filter((x) => x !== id));
+  await del(`cm:user:${id}`);
+  await set('cm:users', ((await get('cm:users')) || []).filter((x) => x !== id));
+  await set(ADMINS, ((await get(ADMINS)) || []).filter((x) => x !== id));
+  return user;
+}
 
 export async function isAdmin(user) {
   if (!user) return false;
@@ -48,7 +67,7 @@ async function stats() {
     if ((u.role || 'patient') === 'doctor') doctors += 1;
     bytes += size;
     if (size) withData += 1;
-    rows.push({ name: u.name, email: mask(u.email), role: u.role || 'patient', createdAt: u.createdAt, dataBytes: size, updatedAt: (d && d.updatedAt) || 0 });
+    rows.push({ id: u.id, name: u.name, email: mask(u.email), role: u.role || 'patient', createdAt: u.createdAt, dataBytes: size, updatedAt: (d && d.updatedAt) || 0 });
   });
   rows.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 
@@ -108,6 +127,17 @@ export async function handleAdmin(req, res) {
       await set(ADMINS, [...new Set([...((await get(ADMINS)) || []), user.id])]);
       await logEvent(user.id, 'admin.activated', {});
       return send(res, 200, { admin: true, ...(await stats()) });
+    }
+
+    if (action === 'delete-account') {
+      const id = String(body.id || '').trim();
+      if (!id) return send(res, 400, { error: 'bad_request' });
+      if (id === user.id) return send(res, 400, { error: 'self' });
+      const target = await get(`cm:user:${id}`);
+      if (!target) return send(res, 404, { error: 'not_found' });
+      await purgeAccount(id);
+      await logEvent(user.id, 'admin.account_deleted', { email: mask(target.email), name: String(target.name || '').slice(0, 40) });
+      return send(res, 200, { admin: true, viaEnv, ...(await stats()) });
     }
 
     if (action === 'stepdown') {
