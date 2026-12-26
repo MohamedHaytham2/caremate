@@ -1,6 +1,7 @@
 // مسار الذكاء الاصطناعي. بيشتغل على السيرفر بس، عشان مفتاح الـ API ما يظهرش في المتصفح.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { matchEgyptian, searchEgyptian, setOrigin, dbSource } from './meds.js';
+import { currentUser } from './auth.js';
 
 const MAX_BODY = 8 * 1024 * 1024;
 const PER_MINUTE = 30; // كل جملة صوتية بطلب لوحدها
@@ -372,6 +373,9 @@ export async function handleAI(req, res) {
     // طلبات JSON بس، عشان مواقع تانية ما تقدرش تستخدم المسار من المتصفح
     if (!String(req.headers['content-type']).startsWith('application/json')) throw new HttpError(415, 'bad_request');
     if (limited(clientIp(req))) throw new HttpError(429, 'rate_limit');
+    // لازم حساب داخل: المسار بيصرف من رصيد صاحب التطبيق، فمش مفتوح لأي حد معاه اللينك
+    const user = await currentUser(req);
+    if (!user) throw new HttpError(401, 'auth');
     try {
       const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
       setOrigin(`${proto}://${req.headers.host}`);
@@ -403,7 +407,8 @@ export async function handleAI(req, res) {
       return send(200, { matches });
     }
     const request = buildRequest(body);
-    const refund = takeQuota(body.account, body.task);
+    // الحد اليومي على الحساب اللي داخل فعلاً، مش على قيمة بتبعتها الواجهة
+    const refund = takeQuota(user.id, body.task);
     const { text, cut } = await callModel(request, body.task).catch(async (e) => {
       // قراءة علبة الدوا: لو الموديل مشغول، بنقرا نص العلبة بدل ما نرجع للمستخدم بلا حاجة
       if (body.task === 'scan' && e.code === 'busy') {

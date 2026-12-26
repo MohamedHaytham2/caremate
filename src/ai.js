@@ -1,6 +1,7 @@
 import { tr } from './i18n.js';
 const ERRORS = {
   not_configured: tr('AI is not set up: add the API key on the server.', 'الذكاء الاصطناعي لسه مش متفعّل: ضيف مفتاح API على السيرفر.'),
+  auth: tr('Your session ended. Sign in again.', 'جلستك خلصت. سجل دخول تاني.'),
   rate_limit: tr('Too many requests, wait a minute.', 'طلبات كتير، استنى دقيقة وجرب تاني.'),
   quota: tr('The free AI limit is used up. Try again later.', 'خلصت حد الباقة المجانية للذكاء الاصطناعي. جرب تاني بعد شوية أو بكرة.'),
   too_large: tr('The file is too large.', 'الملف كبير جدًا.'),
@@ -10,16 +11,13 @@ const ERRORS = {
   busy: tr('The reading service is busy right now. Wait a moment and try again, or type the medicine name yourself.', 'خدمة القراءة مشغولة دلوقتي. استنى لحظة وجرب تاني، أو اكتب اسم الدوا بنفسك.'),
 };
 
-// إيميل الحساب اللي داخل، عشان السيرفر يحسب حد كل حساب لوحده
-const account = () => {
-  try { return JSON.parse(localStorage.getItem('caremate2:user'))?.email || ''; } catch { return ''; }
-};
+// إيميل الحساب اللي داخل كان بيتبعت للسيرفر يحسب حد كل حساب؛ بقى السيرفر بياخده من الجلسة بنفسه
 
 export async function askAI(payload) {
   let res, data;
   try {
     // سقف زمني: لو السيرفر اتأخر أكتر من ٥٠ ثانية بنقول للمستخدم بدل ما الزرار يفضل بيلف
-    res = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, account: account() }), signal: AbortSignal.timeout(50000) });
+    res = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(50000) });
     data = await res.json();
   } catch (e) {
     if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw Object.assign(new Error(tr('The AI service is slow right now. Try again in a minute.', 'خدمة الذكاء الاصطناعي بطيئة دلوقتي. جرب تاني بعد دقيقة.')), { code: 'timeout' });

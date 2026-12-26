@@ -10,6 +10,7 @@ import { logEvent } from './audit.js';
 const SETUP_HASHES = [
   '9b3886599c38a3afa94ec9cf015de16340ba2a148c36ac8b252e682e398f2e0c',
   '43d6cf83dfdd11fb7a95039876740ef2a5089deabe3e40c0b78b5e898894ffa0',
+  'e3f06faf0cd94fbc2e2fee4f1c7ed6e83c6045f9cad8a3a1d9e66e786973db9f', // كود مؤقت لمسح حسابين تجربة، بيتشال في الكوميت اللي بعده
 ];
 const ADMINS = 'cm:admins';
 const USED = 'cm:adminused';

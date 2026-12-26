@@ -4,9 +4,20 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.9';
+export const VERSION = '1.10';
 
 export const RELEASES = [
+  {
+    v: '1.10',
+    date: '2026-12-27',
+    title: ['The AI reads only for signed-in accounts, and the security paper is honest again', 'الذكاء الاصطناعي للحسابات اللي داخلة بس، وورقة الأمان اتصلحت'],
+    items: [
+      ['The assistant, the medicine reader and the interaction check now answer only for an account that is signed in: anyone who has the link without an account gets nothing back', 'المساعد وقارئ الدوا وفحص التداخل مابقوش يردّوا غير لحساب داخل: أي حد معاه اللينك من غير حساب مابياخدش أي حاجة'],
+      ['The daily AI limit is counted on the account itself from the session, not on a value the browser sends, so nobody can spend another account\'s allowance', 'الحد اليومي للذكاء الاصطناعي بيتحسب على الحساب نفسه من الجلسة، مش على قيمة بتبعتها الواجهة، فمحدش يقدر يصرف رصيد حساب تاني'],
+      ['The security paper in the repository said the medical data was stored unencrypted and that background reminders were not built; both shipped in 1.7, and the paper now says so', 'ورقة الأمان في المستودع كانت بتقول إن البيانات الطبية مش مشفرة وإن إشعارات الخلفية مش متعملة، والاتنين اتعملوا في 1.7، والورقة بقت مكتوبة صح'],
+      ['Every stage-one to stage-three screen was checked again on the live site with a real account: twenty kinds of record written to the account and read back unchanged, with the change log recording the save', 'كل شاشات المرحلة الأولى والتانية والتالتة اتجربت تاني على الموقع الحي بحساب حقيقي: عشرين نوع بيانات اتكتبوا في الحساب واتقروا زي ما هما، وسجل التغييرات سجّل الحفظ'],
+    ],
+  },
   {
     v: '1.9',
     date: '2026-12-26',
