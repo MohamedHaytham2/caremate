@@ -169,9 +169,13 @@ async function callModel(request, task) {
   // الكلام والصوت: الموديل الخفيف من غير تفكير تقريبًا (أسرع). قراءة الروشتة: الموديل الأقوى (أدق)
   const strong = process.env.AI_MODEL || 'gemini-3.8-flash';
   const lite = 'gemini-3.5-flash-lite';
-  const models = (task === 'read' || task === 'scan' || task === 'interactions' || task === 'labscan') ? [strong, lite] : [lite, strong];
+  // سلسلة موديلات: لو واحد مشغول أو مش موجود بنكمل للي بعده بدل ما نقف
+  const chain = [strong, lite, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'];
+  const models = [...new Set((task === 'read' || task === 'scan' || task === 'interactions' || task === 'labscan') ? chain : [lite, strong, ...chain])];
   let res;
   for (const model of models) {
+    let attempt = 0;
+    do {
     res = await fetch(`${base}/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
@@ -186,13 +190,22 @@ async function callModel(request, task) {
       }),
       signal: AbortSignal.timeout(45000),
     });
-    if (res.status !== 500 && res.status !== 503) break;
+      // 500/503 معناها مشغول: بنجرب نفس الموديل مرة كمان وبعدها ننقل للي بعده
+      if ((res.status === 500 || res.status === 503) && attempt === 0) { attempt += 1; await new Promise((r) => setTimeout(r, 500)); continue; }
+      break;
+    } while (true);
+    if (res.ok) break;
+    // موديل مش موجود أو الطلب مش مناسب ليه: نكمل للي بعده
+    if (res.status === 404 || res.status === 400) { console.warn(`${model} skipped (${res.status})`); continue; }
+    if (res.status === 429) break;
     console.warn(`${model} busy (${res.status})`);
   }
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 400);
     console.error('AI API error', res.status, detail);
     if (res.status === 429) throw new HttpError(429, 'quota'); // حد الباقة المجانية خلص
+    // 503 يعني الخدمة نفسها مشغولة: التطبيق بيقول للمستخدم يستنى ويجرب، مش "خطأ"
+    if (res.status === 503 || res.status === 500) throw Object.assign(new HttpError(503, 'busy'), { detail: `${res.status} ${detail.slice(0, 120)}` });
     throw Object.assign(new HttpError(502, 'upstream'), { detail: `${res.status} ${detail}` });
   }
   const out = await res.json();
@@ -238,6 +251,64 @@ function takeQuota(account, task) {
   return () => { usage.counts[key]--; save(); }; // لو الطلب فشل ما يتحسبش
 }
 
+// التحقق من الدوا في قاعدة أدوية حقيقية (RxNorm من المكتبة الوطنية الأمريكية للأدوية، مجانية ومفتوحة)
+// الموديل بيقرا الصورة، والقاعدة بتأكد المادة الفعالة، فلو الموديل غلط في الاسم بنعرف.
+const RX = 'https://rxnav.nlm.nih.gov/REST';
+const STRENGTH = /\d+([.,]\d+)?\s*(mg|mcg|g|ml|iu|%)(\s*\/\s*\d+([.,]\d+)?\s*(mg|ml|g))?/gi;
+const stripStrength = (v) => String(v || '').replace(STRENGTH, ' ').replace(/\s+/g, ' ').trim();
+const STOP = new Set(['acid', 'anhydrous', 'sodium', 'potassium', 'hydrochloride', 'dihydrate', 'monohydrate', 'tablets', 'tablet', 'film', 'coated', 'capsules', 'syrup', 'suspension']);
+
+async function rx(url) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch { return null; }
+}
+
+export async function verifyMedicine({ name, activeIngredient }) {
+  const terms = [stripStrength(activeIngredient), stripStrength(name)].filter((t) => t && t.length > 3);
+  for (const term of terms) {
+    const approx = await rx(`${RX}/approximateTerm.json?term=${encodeURIComponent(term)}&maxEntries=5`);
+    const cands = (approx?.approximateGroup?.candidate || []).slice(0, 5);
+    for (const c of cands) {
+      if (Number(c.score || 0) < 3) continue;
+      const props = await rx(`${RX}/rxcui/${c.rxcui}/properties.json`);
+      const dbName = props?.properties?.name || c.name || '';
+      const rel = await rx(`${RX}/rxcui/${c.rxcui}/related.json?rela=has_ingredient`);
+      const ings = (rel?.relatedGroup?.conceptGroup || []).flatMap((g) => g.conceptProperties || []).map((p) => p.name).filter(Boolean);
+      const hay = [dbName, ...ings].join(' ').toLowerCase();
+      const tokens = term.toLowerCase().split(/[^a-z]+/).filter((t) => t.length > 3 && !STOP.has(t));
+      if (!tokens.length) continue;
+      const hits = tokens.filter((t) => hay.includes(t.slice(0, Math.max(4, t.length - 2))));
+      if (hits.length === tokens.length) {
+        return { verified: true, source: 'RxNorm', rxcui: c.rxcui, ingredient: ings.length ? ings.join(' + ') : dbName, matched: dbName };
+      }
+    }
+  }
+  return { verified: false, source: 'RxNorm' };
+}
+
+// لو الموديل مش قادر يطلع JSON منظم، بنقرا نص العلبة ونستخرج منه الاسم والتركيز
+function parseBoxText(text) {
+  const t = String(text || '').replace(/\r/g, '');
+  const lines = t.split('\n').map((l) => l.trim()).filter(Boolean);
+  const strength = (t.match(STRENGTH) || [''])[0];
+  const ingredientLine = lines.find((l) => /mg|mcg|g\b/i.test(l) && /[a-z]{4,}/i.test(l) && l.length < 120) || '';
+  const activeIngredient = stripStrength(ingredientLine);
+  const caps = lines.flatMap((l) => l.split(/[^A-Za-z0-9-]+/)).filter((w) => w.length >= 5 && w === w.toUpperCase() && /[A-Z]/.test(w) && !STOP.has(w.toLowerCase()));
+  const name = caps[0] || '';
+  const manufacturer = lines.find((l) => /pharco|nova|amoun|eva|memphis|minapharm|hikma|global napi|epico|aspen|cid|alexandria|sandoz|bayer|pfizer|gsk|novartis|sanofi/i.test(l)) || '';
+  return { name, activeIngredient, strength, form: '', manufacturer, barcode: '', unclear: !name || !strength, warnings: [], degraded: true };
+}
+
+function textOcrRequest(file) {
+  return {
+    systemInstruction: { parts: [{ text: 'You transcribe the text printed on a medicine box. Output only the text you can read, line by line, with no commentary. If a word is unclear, write [?].' }] },
+    contents: [{ role: 'user', parts: [fileBlock(file), { text: 'Transcribe every word on this box.' }] }],
+  };
+}
+
 export async function handleAI(req, res) {
   const send = (status, body) => {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -251,10 +322,26 @@ export async function handleAI(req, res) {
     const body = await readBody(req);
     const request = buildRequest(body);
     const refund = takeQuota(body.account, body.task);
-    const { text, cut } = await callModel(request, body.task).catch((e) => { refund(); throw e; });
+    const { text, cut } = await callModel(request, body.task).catch(async (e) => {
+      // قراءة علبة الدوا: لو الموديل مشغول، بنقرا نص العلبة بدل ما نرجع للمستخدم بلا حاجة
+      if (body.task === 'scan' && e.code === 'busy') {
+        const alt = await callModel(textOcrRequest(body.file), 'chat').catch(() => null);
+        if (alt && alt.text) {
+          const parsed = parseBoxText(alt.text);
+          const check = await verifyMedicine(parsed).catch(() => null);
+          send(200, { medicine: { ...parsed, check } });
+          return { handled: true };
+        }
+      }
+      refund();
+      throw e;
+    });
+    if (text === undefined) return;
     if (body.task === 'scan') {
       if (cut) throw new HttpError(502, 'no_answer');
-      return send(200, { medicine: parseModelJson(text) });
+      const medicine = parseModelJson(text);
+      const check = await verifyMedicine(medicine).catch(() => null);
+      return send(200, { medicine: { ...medicine, check } });
     }
     if (body.task === 'labscan') {
       if (cut) throw new HttpError(502, 'no_answer');

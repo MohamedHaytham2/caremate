@@ -41,6 +41,8 @@ export default function Scan({ record, onAdd, onBack, say }) {
         manufacturer: medicine.manufacturer || '',
         barcode: medicine.barcode || '',
         unclear: !!medicine.unclear,
+        check: medicine.check || null,
+        degraded: !!medicine.degraded,
         warnings: Array.isArray(medicine.warnings) ? medicine.warnings : [],
         time: '09:00',
         freq: 'Daily',
@@ -90,6 +92,11 @@ export default function Scan({ record, onAdd, onBack, say }) {
               <p className="font-semibold text-slate-800">{tr('What it read', 'اللي اتقرا')}</p>
               {draft.unclear && <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800"><AlertTriangle className="w-3 h-3" /> {tr('Partly unclear', 'جزء مش واضح')}</span>}
             </div>
+            {draft.check?.verified ? (
+              <p className="flex items-center gap-1 rounded-xl bg-teal-50 p-2 text-xs font-semibold text-teal-800"><Check className="w-3.5 h-3.5" /> {tr(`Checked against the medicine database: ${draft.check.ingredient}`, `اتأكد من قاعدة الأدوية: ${draft.check.ingredient}`)}</p>
+            ) : draft.check ? (
+              <p className="flex items-center gap-1 rounded-xl bg-amber-50 p-2 text-xs font-semibold text-amber-800"><AlertTriangle className="w-3.5 h-3.5" /> {tr('Not in the medicine database: read from the box only, so check the name and strength on the package.', 'مش موجود في قاعدة الأدوية: اللي مكتوب على العلبة بس، فدقق الاسم والتركيز عليها.')}</p>
+            ) : null}
             <Field label="Medicine name" value={draft.name} onChange={(e) => set({ name: e.target.value })} dir="auto" />
             <div className="grid grid-cols-2 gap-3">
               <Field label="Active ingredient" value={draft.activeIngredient} onChange={(e) => set({ activeIngredient: e.target.value })} dir="auto" />

@@ -7,6 +7,7 @@ const ERRORS = {
   daily_limit: tr('You reached today\'s AI limit for this account. Try again tomorrow.', 'خلصت حد الذكاء الاصطناعي للحساب ده النهارده. جرب تاني بكرة.'),
   bad_file: tr('Unsupported file type.', 'نوع الملف مش مدعوم.'),
   no_answer: tr('No answer. Try again or use a clearer input.', 'ما قدرتش أطلع إجابة. جرب تاني أو بصورة أوضح.'),
+  busy: tr('The reading service is busy right now. Wait a moment and try again, or type the medicine name yourself.', 'خدمة القراءة مشغولة دلوقتي. استنى لحظة وجرب تاني، أو اكتب اسم الدوا بنفسك.'),
 };
 
 // إيميل الحساب اللي داخل، عشان السيرفر يحسب حد كل حساب لوحده
