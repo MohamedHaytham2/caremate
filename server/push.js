@@ -101,7 +101,7 @@ export async function handleTick(req, res) {
 
     const ids = (await get(SUBS)) || [];
     const now = new Date();
-    let sent = 0, pruned = 0, checked = 0;
+    let sent = 0, pruned = 0, checked = 0, due = 0, failed = 0;
     const log = [];
 
     for (const userId of ids) {
@@ -109,8 +109,9 @@ export async function handleTick(req, res) {
       if (!sub) continue;
       checked += 1;
       const doc = await readData(userId);
-      const due = doc && doc.data ? dueDoses(doc.data, now) : [];
-      const fresh = due.filter((d) => !sub.sent?.[d.key]);
+      const dueList = doc && doc.data ? dueDoses(doc.data, now) : [];
+      due += dueList.length;
+      const fresh = dueList.filter((d) => !sub.sent?.[d.key]);
       if (!fresh.length) continue;
       const first = fresh[0];
       const body = first.overdue
@@ -134,11 +135,12 @@ export async function handleTick(req, res) {
           await set(SUBS, ((await get(SUBS)) || []).filter((id) => id !== userId));
           pruned += 1;
         } else {
+          failed += 1;
           console.error('push send', e.statusCode, e.body || e.message);
         }
       }
     }
-    return send(res, 200, { checked, sent, pruned, at: now.toISOString(), log });
+    return send(res, 200, { checked, due, sent, failed, pruned, at: now.toISOString(), log });
   } catch (e) {
     if (e.code === 'no_store') return send(res, 503, { error: 'store' });
     console.error('tick', e);
