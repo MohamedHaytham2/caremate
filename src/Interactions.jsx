@@ -79,7 +79,9 @@ export default function Interactions({ meds = [], record, cache, setCache, onBac
           </div>
         )}
 
-        {err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200">{err}</p>}
+        {err && (all.length > 0
+          ? <p className="rounded-xl bg-slate-100 p-3 text-xs text-slate-600">{tr('The detailed AI check is not available right now. The results below are from the built-in check on your recorded medicines.', 'الفحص التفصيلي بالذكاء الاصطناعي مش متاح دلوقتي. النتايج تحت من الفحص المدمج على الأدوية اللي سجلتها.')}</p>
+          : <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200">{err}</p>)}
 
         {meds.length > 1 && !busy && all.length === 0 && (
           <div className="rounded-2xl bg-white p-5 text-center shadow-sm">

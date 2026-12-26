@@ -18,9 +18,11 @@ const account = () => {
 export async function askAI(payload) {
   let res, data;
   try {
-    res = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, account: account() }) });
+    // سقف زمني: لو السيرفر اتأخر أكتر من ٥٠ ثانية بنقول للمستخدم بدل ما الزرار يفضل بيلف
+    res = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, account: account() }), signal: AbortSignal.timeout(50000) });
     data = await res.json();
-  } catch {
+  } catch (e) {
+    if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw Object.assign(new Error(tr('The AI service is slow right now. Try again in a minute.', 'خدمة الذكاء الاصطناعي بطيئة دلوقتي. جرب تاني بعد دقيقة.')), { code: 'timeout' });
     throw new Error(tr('Could not reach the server.', 'تعذر الاتصال بالسيرفر.'));
   }
   if (!res.ok) throw Object.assign(new Error(ERRORS[data.error] || tr('The AI service had a problem. Try again.', 'حصلت مشكلة في خدمة الذكاء الاصطناعي. جرب تاني.')), { code: data.error });
