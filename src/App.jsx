@@ -55,7 +55,19 @@ function useLocal(key, initial) {
   return [v, setV];
 }
 
-const vals = (a) => (a || []).map((x) => (typeof x === 'number' ? x : x.v)).filter((x) => Number.isFinite(x));
+// قراءة رقم من أي شكل: 118 أو "118/76" أو "37.4"
+const num = (v) => {
+  if (typeof v === 'number') return v;
+  const m = String(v ?? '').match(/-?\d+(?:[.,]\d+)?/);
+  return m ? Number(m[0].replace(',', '.')) : NaN;
+};
+const vals = (a) => (a || []).map((x) => num(typeof x === 'number' ? x : x.v)).filter((x) => Number.isFinite(x));
+// آخر قيمة زي ما هي (الضغط بيتعرض 122/80 مش 122)
+const rawLatest = (a) => {
+  const l = (a || []).filter((x) => typeof x === 'number' || (x && x.v !== '' && x.v != null)).at(-1);
+  if (l === undefined) return null;
+  return typeof l === 'number' ? l : l.v;
+};
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => ymd(new Date());
 const fmt12 = (t) => {
@@ -484,7 +496,7 @@ export default function App({ session }) {
           <p className="font-semibold text-slate-800 mb-3">{tr("Daily Overview")}</p>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-rose-50 p-3"><p className="text-xl font-bold text-rose-500">{doneCount}/{meds.length}</p><p className="text-xs text-slate-500">{tr("Taken")}</p></div>
-            <div className="rounded-xl bg-amber-50 p-3"><p className="text-xl font-bold text-amber-600">{vals(bp).at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Pressure")}</p></div>
+            <div className="rounded-xl bg-amber-50 p-3"><p className="text-xl font-bold text-amber-600">{rawLatest(bp) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Pressure")}</p></div>
             <div className="rounded-xl bg-sky-50 p-3"><p className="text-xl font-bold text-sky-600">{vals(sugar).at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Sugar")}</p></div>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 text-center">
