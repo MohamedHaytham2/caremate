@@ -3,6 +3,7 @@
 // البيانات بتتقرا وتتقطع على السيرفر، مش في المتصفح، فاللي مش مسموح بيه مابيوصلش للدكتور أصلاً.
 import { randomBytes } from 'node:crypto';
 import { get, set } from './store.js';
+import { readData } from './vault.js';
 import { send, readJson, limited, clientIp } from './http.js';
 import { currentUser, createAccount, openSession } from './auth.js';
 import { logEvent } from './audit.js';
@@ -65,7 +66,7 @@ function within(value, since) {
 }
 
 async function snapshotFor(inv) {
-  const doc = await get(`cm:data:${inv.patientId}`);
+  const doc = await readData(inv.patientId);
   const map = (doc && doc.data) || {};
   const since = inv.days ? new Date(Date.now() - inv.days * DAY).toISOString().slice(0, 10) : '';
   const out = {};

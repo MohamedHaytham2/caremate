@@ -1,5 +1,5 @@
 /* CareMate PWA service worker. API requests are deliberately never cached. */
-const CACHE_NAME = 'caremate-shell-v2';
+const CACHE_NAME = 'caremate-shell-v3';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -40,6 +40,20 @@ self.addEventListener('fetch', (event) => {
       }))
     );
   }
+});
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'CareMate', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'CareMate', {
+    body: data.body || '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: data.tag || 'caremate',
+    renotify: true,
+    data: { medId: data.medId || '' },
+    actions: data.medId ? [{ action: 'taken', title: 'خدتها' }] : [],
+  }));
 });
 
 self.addEventListener('notificationclick', (event) => {

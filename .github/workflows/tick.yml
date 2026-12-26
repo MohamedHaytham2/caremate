@@ -1,0 +1,11 @@
+name: dose-push
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: trigger
+        run: curl -fsS --max-time 40 "https://caremate-eight.vercel.app/api/tick?key=Bn4HDfc2EbsAocPSdA2xjL4-" -o /dev/null -w '%{http_code}\n'

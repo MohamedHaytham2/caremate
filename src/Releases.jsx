@@ -4,9 +4,19 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.6';
+export const VERSION = '1.7';
 
 export const RELEASES = [
+  {
+    v: '1.7',
+    date: '2026-12-26',
+    title: ['Phase 4: alerts that arrive with the app closed, and encrypted storage', 'المرحلة الرابعة: تنبيهات بتوصل والتطبيق مقفول، وبيانات مشفرة'],
+    items: [
+      ['Real background push: the phone rings at the dose time and every 30 minutes after, with the app closed, from a check that runs every 5 minutes on the server', 'إشعارات حقيقية في الخلفية: الموبايل بيرن في ميعاد الجرعة وكل نص ساعة بعدها والتطبيق مقفول، من فحص بيشتغل كل ٥ دقايق على السيرفر'],
+      ['A switch in Settings turns background reminders on for this device, and "I took it" on the notification opens the medicine', 'زرار في الإعدادات بيشغّل تنبيهات الخلفية للجهاز ده، و«خدتها» في الإشعار بيفتح الدوا'],
+      ['Account data is encrypted on the server (AES-256-GCM) once the owner adds a storage key, so a copy of the database alone does not open any record', 'بيانات الحساب بتتشفر على السيرفر (AES-256-GCM) لما صاحب التطبيق يضيف مفتاح التخزين، فنسخة من قاعدة البيانات لوحدها مابتفتحش أي سجل'],
+    ],
+  },
   {
     v: '1.6',
     date: '2026-12-26',

@@ -24,6 +24,7 @@ import DoctorDesk, { DoctorInvite } from './DoctorDesk.jsx';
 import Admin from './Admin.jsx';
 import Security, { ResetPassword, NewCodes } from './Security.jsx';
 import ImportReadings from './Import.jsx';
+import { enableBackgroundPush, disableBackgroundPush, backgroundState, pushSupported } from './push.js';
 import ActivityLog from './Activity.jsx';
 import { adminState } from './portal.js';
 import Journey from './Journey.jsx';
@@ -120,6 +121,8 @@ export default function App({ session }) {
   const [question, setQuestion] = useState('');
   const [skipFor, setSkipFor] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [bgPush, setBgPush] = useState('off');
+  useEffect(() => { backgroundState().then(setBgPush).catch(() => setBgPush('off')); }, []);
 
   // جاية من زرار "خدتها" في الإشعار: بنعلّم الجرعة إنها اتاخدت
   useEffect(() => {
@@ -989,6 +992,21 @@ export default function App({ session }) {
                 [tr('Language', 'اللغة'), (
                   <div className="grid grid-cols-2 gap-2">
                     {[['ar', 'العربية'], ['en', 'English']].map(([code, label]) => <button key={code} onClick={() => { if (LANG !== code) switchLang(); }} aria-pressed={LANG === code} className={`rounded-xl py-2.5 text-sm font-semibold ${LANG === code ? TEAL : 'bg-slate-100 text-slate-600'}`}>{label}</button>)}
+                  </div>
+                )],
+                [tr('Reminders with the app closed', 'تنبيهات والتطبيق مقفول'), (
+                  <div className="space-y-2">
+                    <p className="text-xs text-slate-500">{tr('Turns on real push: the server checks your doses every 5 minutes and the phone rings even if the app is not open.', 'بيشغّل إشعارات حقيقية: السيرفر بيشوف جرعاتك كل ٥ دقايق والموبايل بيرن حتى لو التطبيق مش مفتوح.')}</p>
+                    {!pushSupported() ? <p className="text-sm text-slate-600">{tr('This browser does not support background push.', 'المتصفح ده مش بيدعم الإشعارات في الخلفية.')}</p> : (
+                      <button onClick={async () => {
+                        try {
+                          if (bgPush === 'on') { await disableBackgroundPush(); setBgPush('off'); say(tr('Background reminders off.', 'تنبيهات الخلفية اتقفلت.')); }
+                          else { await enableBackgroundPush(); setBgPush('on'); say(tr('Background reminders on.', 'تنبيهات الخلفية اتشغلت.')); }
+                        } catch (e) { say(e.code === 'denied' ? tr('Allow notifications from the browser first.', 'اسمح بالإشعارات من المتصفح الأول.') : tr('Could not turn it on.', 'مقدرتش أشغّلها.')); }
+                      }} className={`w-full rounded-xl py-3 text-sm font-semibold ${bgPush === 'on' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
+                        {bgPush === 'on' ? tr('On - tap to turn off', 'شغالة - دوس عشان تقفلها') : tr('Turn on background reminders', 'شغّل تنبيهات الخلفية')}
+                      </button>
+                    )}
                   </div>
                 )],
                 [tr('Notifications', 'الإشعارات'), perm === 'default'
