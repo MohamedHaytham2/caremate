@@ -10,6 +10,7 @@ const AR = {
  "Vaccination records": "سجل التطعيمات",
  "Lifestyle tracker": "متابعة نمط الحياة",
  "Medical documents": "المستندات الطبية",
+ "Health trends": "مؤشر التغيرات الصحية",
  "Type": "النوع",
  "Doctor or place": "الدكتور أو المكان",
  "Title": "العنوان",

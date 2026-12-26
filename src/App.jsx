@@ -24,6 +24,7 @@ import Family from './Family.jsx';
 import Vaccines from './Vaccines.jsx';
 import Lifestyle from './Lifestyle.jsx';
 import Documents from './Documents.jsx';
+import Trends from './Trends.jsx';
 import { prefixFor, activeId, activeProfile, loadProfiles, setActive } from './family.js';
 import SharedView from './SharedView.jsx';
 import { localCheck } from './interactions-data.js';
@@ -637,6 +638,10 @@ export default function App({ session }) {
     <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={() => go('profile')} say={say} />
   );
 
+  if (screen === 'trends') body = (
+    <Trends vitals={{ bp, sugar, temp, pulse, oxygen, resp }} life={life} symptoms={symptoms} meds={sorted} onBack={() => go('profile')} />
+  );
+
   if (screen === 'documents') body = (
     <Documents list={documents} setList={setDocuments} onBack={() => go('profile')} say={say} />
   );
@@ -860,7 +865,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />
