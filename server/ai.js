@@ -1,5 +1,6 @@
 // مسار الذكاء الاصطناعي. بيشتغل على السيرفر بس، عشان مفتاح الـ API ما يظهرش في المتصفح.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { matchEgyptian, searchEgyptian } from './meds.js';
 
 const MAX_BODY = 8 * 1024 * 1024;
 const PER_MINUTE = 30; // كل جملة صوتية بطلب لوحدها
@@ -254,9 +255,10 @@ function takeQuota(account, task) {
   if (usage?.day !== day) usage = { day, counts: {} };
   const voice = task === 'transcribe';
   const key = `${voice ? 'voice' : 'ai'}:${String(account || '').trim().toLowerCase().slice(0, 200)}`;
-  const daily = Number(process.env.AI_DAILY_LIMIT) || 20;
+  // مفيش حد يومي افتراضي: الحد بيتفعّل بس لو AI_DAILY_LIMIT متحدد على السيرفر
+  const daily = Number(process.env.AI_DAILY_LIMIT) || 0;
   const used = usage.counts[key] || 0;
-  if (used >= (voice ? daily * 3 : daily)) throw new HttpError(429, 'daily_limit');
+  if (daily > 0 && used >= (voice ? daily * 3 : daily)) throw new HttpError(429, 'daily_limit');
   const save = () => { try { writeFileSync(usageFile(), JSON.stringify(usage)); } catch {} };
   usage.counts[key] = used + 1;
   save();
@@ -278,7 +280,22 @@ async function rx(url) {
   } catch { return null; }
 }
 
-export async function verifyMedicine({ name, activeIngredient }) {
+export async function verifyMedicine({ name, activeIngredient, strength, form }) {
+  // قاعدة الأدوية المصرية الأول: بتعرف الأسماء التجارية المصرية زي كلافيموكس وبانادول
+  const eg = matchEgyptian(name, strength, form);
+  if (eg) {
+    return {
+      verified: true,
+      source: 'Egyptian drug database',
+      name: eg.name,
+      ar: eg.ar,
+      ingredient: eg.ingredient,
+      manufacturer: eg.manufacturer,
+      strength: eg.strength,
+      form: eg.form,
+      price: eg.price,
+    };
+  }
   const terms = [stripStrength(activeIngredient), stripStrength(name)].filter((t) => t && t.length > 3);
   for (const term of terms) {
     const approx = await rx(`${RX}/approximateTerm.json?term=${encodeURIComponent(term)}&maxEntries=5`);
@@ -349,9 +366,13 @@ export async function handleAI(req, res) {
     if (body.task === 'lookup') {
       const term = String(body.name || '').trim().slice(0, 80);
       if (term.length < 3) throw new HttpError(400, 'bad_request');
+      const matches = [];
+      for (const eg of searchEgyptian(term, 6)) {
+        matches.push({ name: eg.name, ar: eg.ar, ingredient: eg.ingredient, manufacturer: eg.manufacturer, strength: eg.strength, form: eg.form, price: eg.price, source: 'Egyptian drug database' });
+      }
+      if (matches.length >= 5) return send(200, { matches: matches.slice(0, 5) });
       const approx = await rx(`${RX}/approximateTerm.json?term=${encodeURIComponent(term)}&maxEntries=12`);
       const q = term.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const matches = [];
       for (const c of (approx?.approximateGroup?.candidate || [])) {
         if (Number(c.score || 0) < 3) continue;
         const props = await rx(`${RX}/rxcui/${c.rxcui}/properties.json`);
@@ -361,7 +382,7 @@ export async function handleAI(req, res) {
         const flat = name.toLowerCase().replace(/[^a-z0-9]/g, '');
         if (!flat.startsWith(q.slice(0, Math.min(5, q.length))) && !flat.includes(q)) continue;
         if (matches.some((m) => m.rxcui === c.rxcui || m.name === name)) continue;
-        matches.push({ name, rxcui: c.rxcui });
+        matches.push({ name, rxcui: c.rxcui, source: 'RxNorm' });
         if (matches.length === 5) break;
       }
       return send(200, { matches });

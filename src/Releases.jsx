@@ -4,9 +4,20 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.4';
+export const VERSION = '1.5';
 
 export const RELEASES = [
+  {
+    v: '1.5',
+    date: '2026-12-26',
+    title: ['Phase 3: the medicine reader knows Egyptian medicines', 'المرحلة الثالثة: قارئ الدوا بقى يعرف الأدوية المصرية'],
+    items: [
+      ['An Egyptian drug database inside the app: 25,000 medicines registered in Egypt with Arabic and English names, the active ingredient, the manufacturer, the form and the price', 'قاعدة أدوية مصرية جوه التطبيق: ٢٥ ألف دواء مسجل في مصر بأسمائه العربي والإنجليزي والمادة الفعالة والشركة والشكل والسعر'],
+      ['The reader now matches the box against that database first, so Egyptian brands are recognised even when the AI service is down or its quota is spent', 'القارئ بقى يطابق العلبة على القاعدة دي الأول، فالأسماء المصرية بتتعرف حتى لو خدمة الذكاء الاصطناعي واقفة أو حدها خلص'],
+      ['Name search works without any AI: type the name in Arabic or English and pick the medicine from the database, and the form fills itself', 'البحث بالاسم شغال من غير أي ذكاء اصطناعي: اكتب الاسم بالعربي أو الإنجليزي واختار الدوا من القاعدة، والبيانات بتتملى لوحدها'],
+      ['The 20-a-day AI cap is gone: no daily limit inside the app any more', 'حد الـ ٢٠ طلب في اليوم اتشال: مفيش حد يومي جوه التطبيق خلاص'],
+    ],
+  },
   {
     v: '1.4',
     date: '2026-12-26',
