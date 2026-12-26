@@ -1,8 +1,8 @@
 import { tr, LANG, switchLang } from './i18n.js';
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Mic, Square, Volume2, Copy, Trash2, Phone } from 'lucide-react';
+import { Send, Mic, Square, Volume2, Copy, Trash2, Phone, ImagePlus, X } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
-import { askAI } from './ai.js';
+import { askAI, prepareFile, toPayload } from './ai.js';
 import { canRecord, startListening, isSpeaking, speak, stopSpeaking, unlockSpeech } from './speech.js';
 
 const IDEAS = [
@@ -18,6 +18,18 @@ export default function Assistant({ chat, setChat, record, question, onSent, onB
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [img, setImg] = useState(null); // صورة مرفقة مع السؤال
+  const fileRef = useRef(null);
+  const pickImage = async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const dataUrl = await prepareFile(f);
+      setImg({ dataUrl, name: f.name });
+      setError('');
+    } catch (err) { setError(err.message); }
+  };
   const end = useRef(null);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [chat, busy, error]);
 
@@ -91,19 +103,26 @@ export default function Assistant({ chat, setChat, record, question, onSent, onB
 
   const sent = useRef(false);
   const send = async (q, spoken = false) => {
-    q = q.trim();
-    if (!q || busy) return;
+    q = (q || '').trim();
+    const pic = img;
+    if ((!q && !pic) || busy) return;
+    const ask = q || tr('Read this and tell me what is in it', 'اقرا الصورة دي وقولي فيها إيه');
     working.current = true;
     setMicOn(false);
-    const next = [...chat, { role: 'user', content: q }];
-    setChat(next); setText(''); setError(''); setBusy(true);
+    const next = [...chat, { role: 'user', content: pic ? `${ask} 📷` : ask }];
+    setChat(next); setText(''); setImg(null); setError(''); setBusy(true);
     voiced.current = false;
     try {
-      const { text: reply } = await askAI({ task: 'chat', messages: next, record: { ...record, now: new Date().toString() } });
+      const { text: reply } = await askAI({
+        task: 'chat',
+        messages: next,
+        record: { ...record, now: new Date().toString() },
+        ...(pic ? { file: toPayload(pic.dataUrl) } : {}),
+      });
       setChat([...next, { role: 'assistant', content: reply }]);
       if (spoken && alive.current) speak(reply);
     } catch (e) {
-      setChat(chat); setText(q); setError(e.message);
+      setChat(chat); setText(q); setImg(pic); setError(e.message);
       voiced.current = spoken;
     }
     setBusy(false);
@@ -149,10 +168,21 @@ export default function Assistant({ chat, setChat, record, question, onSent, onB
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div ref={end} className="h-20" />
       </div>
+      {img && (
+        <div className="fixed bottom-[68px] left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl px-3">
+          <div className="flex items-center gap-2 rounded-xl bg-white p-2 shadow ring-1 ring-slate-200">
+            <img src={img.dataUrl} alt="" className="h-12 w-12 rounded-lg object-cover" />
+            <p className="min-w-0 flex-1 truncate text-xs text-slate-600" dir="auto">{img.name}</p>
+            <button type="button" aria-label={tr('Remove image', 'شيل الصورة')} onClick={() => setImg(null)} className="rounded-lg p-1 text-slate-400"><X className="w-4 h-4" /></button>
+          </div>
+        </div>
+      )}
       <form onSubmit={(e) => { e.preventDefault(); if (writing) return; if (voiced.current) { stopSpeaking(); unlockSpeech(); } send(text, voiced.current); }} className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-white border-t border-slate-200 flex gap-2 p-3">
         {canRecord && (
           <button type="button" aria-label={micOn ? 'Stop' : 'Speak'} onClick={toggleMic} className={`rounded-xl px-3 ${micOn ? 'bg-red-600 text-white' : 'border border-slate-200'}`}>{micOn ? <Square className="w-5 h-5" /> : <Mic className="w-5 h-5" />}</button>
         )}
+        <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} className="hidden" />
+        <button type="button" aria-label={tr('Attach a photo', 'ارفع صورة')} onClick={() => fileRef.current?.click()} className={`rounded-xl px-3 ${img ? 'bg-teal-50 text-teal-700' : 'border border-slate-200'}`}><ImagePlus className="w-5 h-5" /></button>
         <input aria-label="Your question" dir="auto" value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) voiced.current = false; }} placeholder={writing ? tr('Listening...', 'بسمعك...') : tr('Type your question...', 'اكتب سؤالك...')} className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-2 outline-none focus:border-teal-500" />
         <button aria-label="Send" disabled={busy || writing} className={`rounded-xl px-4 disabled:opacity-50 ${TEAL}`}><Send className="w-5 h-5" /></button>
       </form>
