@@ -11,6 +11,7 @@ import { getTheme, setTheme } from './theme.js';
 import History, { byDate } from './History.jsx';
 import Assistant from './Assistant.jsx';
 import Symptoms from './Symptoms.jsx';
+import Reports from './Reports.jsx';
 import { signUp, logIn, logOut } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
 
@@ -27,6 +28,7 @@ function useLocal(key, initial) {
   return [v, setV];
 }
 
+const vals = (a) => (a || []).map((x) => (typeof x === 'number' ? x : x.v)).filter((x) => Number.isFinite(x));
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => ymd(new Date());
 const fmt12 = (t) => {
@@ -206,10 +208,10 @@ export default function App({ session }) {
     goals: { systolic: profile.bpGoal || '', sugar: profile.sugarGoal || '' },
     appointments: appts.filter((a) => a.date >= today()).map(({ doctor, spec, date, time, place }) => ({ doctor, spec, date, time, place })),
     prescriptions: byDate(rx).slice(0, 10).map(({ date, doctor, diagnosis, text, found }) => ({ date, doctor, diagnosis, text, medicines: found?.map((m) => `${m.name} ${m.dosage} ${m.instructions}`) })),
-    systolicReadings: bp,
-    sugarReadings: sugar,
-    temperatureReadings: temp,
-    pulseReadings: pulse,
+    systolicReadings: vals(bp),
+    sugarReadings: vals(sugar),
+    temperatureReadings: vals(temp),
+    pulseReadings: vals(pulse),
     recentSymptoms: [...symptoms].sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`)).slice(0, 10).map(({ date, time, symptom, name, severity, regions, duration, durationUnit, notes }) => ({ date, time, symptom: symptom === 'other' ? name : symptom, severity, regions, duration: duration === '' ? null : `${duration} ${durationUnit}`, notes })),
   };
   const addFromRx = (found) => setMeds((cur) => [...cur, ...found.map((m, i) => ({ id: Date.now() + i, name: m.name.trim(), dosage: m.dosage || '1 Tablet', note: m.instructions || '', freq: 'Daily', time: m.time, done: {} }))]);
@@ -290,12 +292,12 @@ export default function App({ session }) {
           <p className="font-semibold text-slate-800 mb-3">{tr("Daily Overview")}</p>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-rose-50 p-3"><p className="text-xl font-bold text-rose-500">{doneCount}/{meds.length}</p><p className="text-xs text-slate-500">{tr("Taken")}</p></div>
-            <div className="rounded-xl bg-amber-50 p-3"><p className="text-xl font-bold text-amber-600">{bp.at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Pressure")}</p></div>
-            <div className="rounded-xl bg-sky-50 p-3"><p className="text-xl font-bold text-sky-600">{sugar.at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Sugar")}</p></div>
+            <div className="rounded-xl bg-amber-50 p-3"><p className="text-xl font-bold text-amber-600">{vals(bp).at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Pressure")}</p></div>
+            <div className="rounded-xl bg-sky-50 p-3"><p className="text-xl font-bold text-sky-600">{vals(sugar).at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Sugar")}</p></div>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-xl bg-orange-50 p-3"><p className="text-xl font-bold text-orange-600">{temp.at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> °C</span></p><p className="text-xs text-slate-500">{tr("Temperature")}</p></div>
-            <div className="rounded-xl bg-violet-50 p-3"><p className="text-xl font-bold text-violet-600">{pulse.at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> bpm</span></p><p className="text-xs text-slate-500">{tr("Pulse (HR)")}</p></div>
+            <div className="rounded-xl bg-orange-50 p-3"><p className="text-xl font-bold text-orange-600">{vals(temp).at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> °C</span></p><p className="text-xs text-slate-500">{tr("Temperature")}</p></div>
+            <div className="rounded-xl bg-violet-50 p-3"><p className="text-xl font-bold text-violet-600">{vals(pulse).at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> bpm</span></p><p className="text-xs text-slate-500">{tr("Pulse (HR)")}</p></div>
           </div>
         </div>
         <div className="mx-5 mt-5">
@@ -312,6 +314,7 @@ export default function App({ session }) {
         <div className="md:col-span-2 mx-5 mt-4 grid grid-cols-2 md:grid-cols-3 gap-3">
           <button onClick={() => go('history')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><ClipboardList className="text-teal-600" /> {tr("Medical History")}</button>
           <button onClick={() => go('symptoms')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Stethoscope className="text-teal-600" /> {tr("Daily Symptoms", "الأعراض اليومية")}</button>
+          <button onClick={() => go('report')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><FileText className="text-teal-600" /> {tr("Health Report", "التقرير الصحي")}</button>
           <button onClick={() => go('appts')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Calendar className="text-teal-600" /> {tr("Appointments")}</button>
           <button onClick={() => go('sos')} className="col-span-2 md:col-span-1 rounded-xl bg-red-600 text-white p-4 shadow-sm font-semibold flex items-center justify-center gap-2"><Phone /> {tr("Emergency")}</button>
         </div>
@@ -415,10 +418,11 @@ export default function App({ session }) {
       const bad = (v, lo, hi) => v && !(Number(v) >= lo && Number(v) <= hi);
       if (bad(form.bp, 40, 300) || bad(form.sugar, 10, 1000) || bad(form.temp, 30, 45) || bad(form.pulse, 25, 250)) return say('Check the reading, the number looks wrong.');
       if (!form.bp && !form.sugar && !form.temp && !form.pulse) return say('Enter at least one reading.');
-      if (form.bp) setBp([...bp, Number(form.bp)].slice(-14));
-      if (form.sugar) setSugar([...sugar, Number(form.sugar)].slice(-14));
-      if (form.temp) setTemp([...temp, Number(form.temp)].slice(-14));
-      if (form.pulse) setPulse([...pulse, Number(form.pulse)].slice(-14));
+      const at = new Date().toISOString();
+      if (form.bp) setBp([...bp, { v: Number(form.bp), at }].slice(-30));
+      if (form.sugar) setSugar([...sugar, { v: Number(form.sugar), at }].slice(-30));
+      if (form.temp) setTemp([...temp, { v: Number(form.temp), at }].slice(-30));
+      if (form.pulse) setPulse([...pulse, { v: Number(form.pulse), at }].slice(-30));
       setForm({}); say('Reading added');
     };
     const Card = ({ title, icon: I, val, unit, data, color, goal, pad, note }) => (
@@ -439,19 +443,19 @@ export default function App({ session }) {
           <h2 className="font-bold">{tr('Medications')}</h2>
           {sorted.map((m) => <p key={m.id}>• {m.name} - {m.dosage} - {tr(m.freq)} - {fmt12(m.time)} {m.note}</p>)}
           <h2 className="font-bold">{tr('Readings, oldest to newest', 'القراءات من الأقدم للأحدث')}</h2>
-          <p>{tr('Systolic BP')}: {bp.join(' , ') || '—'}</p>
-          <p>{tr('Blood Sugar')}: {sugar.join(' , ') || '—'}</p>
-          <p>{tr('Temperature (°C)')}: {temp.join(' , ') || '—'}</p>
-          <p>{tr('Pulse (bpm)')}: {pulse.join(' , ') || '—'}</p>
+          <p>{tr('Systolic BP')}: {vals(bp).join(' , ') || '—'}</p>
+          <p>{tr('Blood Sugar')}: {vals(sugar).join(' , ') || '—'}</p>
+          <p>{tr('Temperature (°C)')}: {vals(temp).join(' , ') || '—'}</p>
+          <p>{tr('Pulse (bpm)')}: {vals(pulse).join(' , ') || '—'}</p>
         </div>
         <div className="print:hidden">
         <Top title="Health Metrics" />
         <div className="px-5 space-y-3">
-          <button onClick={() => window.print()} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Doctor report (PDF)', 'تقرير للدكتور (PDF)')}</button>
-          <Card title="Systolic BP" icon={Activity} val={bp.at(-1) ?? '—'} unit="mmHg" data={bp} color="#0d9488" goal={Number(profile.bpGoal)} />
-          <Card title="Blood Sugar" icon={Droplet} val={sugar.at(-1) ?? '—'} unit="mg/dL" data={sugar} color="#0284c7" goal={Number(profile.sugarGoal)} />
-          <Card title="Temperature" icon={Thermometer} val={temp.at(-1) ?? '—'} unit="°C" data={temp} color="#ea580c" pad={0.5} note={temp.at(-1) >= 38 ? '38 °C or more is a fever. Check with your doctor. If you feel unwell, call 123.' : ''} />
-          <Card title="Pulse (HR)" icon={HeartPulse} val={pulse.at(-1) ?? '—'} unit="bpm" data={pulse} color="#7c3aed" pad={10} />
+          <button onClick={() => go('report')} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Doctor report (PDF)', 'تقرير للدكتور (PDF)')}</button>
+          <Card title="Systolic BP" icon={Activity} val={vals(bp).at(-1) ?? '—'} unit="mmHg" data={vals(bp)} color="#0d9488" goal={Number(profile.bpGoal)} />
+          <Card title="Blood Sugar" icon={Droplet} val={vals(sugar).at(-1) ?? '—'} unit="mg/dL" data={vals(sugar)} color="#0284c7" goal={Number(profile.sugarGoal)} />
+          <Card title="Temperature" icon={Thermometer} val={vals(temp).at(-1) ?? '—'} unit="°C" data={vals(temp)} color="#ea580c" pad={0.5} note={vals(temp).at(-1) >= 38 ? '38 °C or more is a fever. Check with your doctor. If you feel unwell, call 123.' : ''} />
+          <Card title="Pulse (HR)" icon={HeartPulse} val={vals(pulse).at(-1) ?? '—'} unit="bpm" data={vals(pulse)} color="#7c3aed" pad={10} />
           <form onSubmit={add} className="rounded-2xl bg-white p-4 shadow-sm space-y-3">
             <p className="font-semibold text-slate-800">{tr("Add Reading")}</p>
             <div className="grid grid-cols-2 gap-3">
@@ -467,6 +471,10 @@ export default function App({ session }) {
       </div>
     );
   }
+
+  if (screen === 'report') body = (
+    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} onBack={() => go('metrics')} say={say} />
+  );
 
   if (screen === 'symptoms') body = <Symptoms list={symptoms} setList={setSymptoms} onBack={() => go('home')} say={say} />;
 
