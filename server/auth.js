@@ -4,6 +4,7 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { get, set, del } from './store.js';
 import { send, readJson, cookies, setCookie, clearCookie, clientIp, limited, resetLimit } from './http.js';
+import { logEvent } from './audit.js';
 
 const COOKIE = 'cm_session';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -31,9 +32,15 @@ const tokenHash = (token) => createHash('sha256').update(token).digest('hex');
 const emailKey = (email) => `cm:email:${email.toLowerCase()}`;
 const sessionKey = (token) => `cm:sess:${tokenHash(token)}`;
 
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role || 'patient' });
 
-async function startSession(req, res, userId) {
+// فهرس الحسابات: بيستخدمه سجل التغييرات ولوحة الإدارة، وبيتحدّث مع كل دخول
+async function indexUser(id) {
+  const list = (await get('cm:users')) || [];
+  if (!list.includes(id)) await set('cm:users', [...list, id]);
+}
+
+export async function openSession(req, res, userId) {
   const token = randomBytes(32).toString('base64url');
   const exp = Date.now() + SESSION_MS;
   await set(sessionKey(token), { userId, exp });
@@ -57,19 +64,27 @@ const validEmail = (v) => typeof v === 'string' && v.length <= 200 && /^[^\s@]+@
 const validName = (v) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 80;
 const validPassword = (v) => typeof v === 'string' && v.length >= 8 && v.length <= 200;
 
-async function signup(req, res, body) {
-  const name = String(body.name || '').trim();
-  const email = String(body.email || '').trim();
-  const password = String(body.password || '');
-  if (!validName(name) || !validEmail(email) || !validPassword(password)) return bad(res, 400, 'invalid_input');
-  if (await get(emailKey(email))) return bad(res, 409, 'email_taken');
+// إنشاء حساب: بيستخدمه التسجيل العادي، وإنشاء حساب الدكتور من دعوة المريض
+export async function createAccount({ name, email, password, role = 'patient' }) {
+  const cleanName = String(name || '').trim();
+  const cleanEmail = String(email || '').trim();
+  if (!validName(cleanName) || !validEmail(cleanEmail) || !validPassword(password)) return { ok: false, status: 400, error: 'invalid_input' };
+  if (await get(emailKey(cleanEmail))) return { ok: false, status: 409, error: 'email_taken' };
 
   const id = `u_${randomBytes(9).toString('base64url')}`;
-  const user = { id, name, email, emailLower: email.toLowerCase(), hash: hashPassword(password), createdAt: new Date().toISOString() };
+  const user = { id, name: cleanName, email: cleanEmail, emailLower: cleanEmail.toLowerCase(), role, hash: hashPassword(password), createdAt: new Date().toISOString() };
   await set(`cm:user:${id}`, user);
-  await set(emailKey(email), id);
-  await startSession(req, res, id);
-  return send(res, 201, { user: publicUser(user) });
+  await set(emailKey(cleanEmail), id);
+  await indexUser(id);
+  await logEvent(id, 'auth.signup', {});
+  return { ok: true, user: publicUser(user) };
+}
+
+async function signup(req, res, body) {
+  const made = await createAccount({ name: body.name, email: body.email, password: String(body.password || '') });
+  if (!made.ok) return bad(res, made.status, made.error);
+  await openSession(req, res, made.user.id);
+  return send(res, 201, { user: made.user });
 }
 
 async function login(req, res, body) {
@@ -88,7 +103,9 @@ async function login(req, res, body) {
   if (!ok) return bad(res, 401, 'bad_credentials');
 
   resetLimit(key);
-  await startSession(req, res, user.id);
+  await indexUser(user.id);
+  await logEvent(user.id, 'auth.login', {});
+  await openSession(req, res, user.id);
   return send(res, 200, { user: publicUser(user) });
 }
 

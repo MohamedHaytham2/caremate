@@ -1,0 +1,145 @@
+// لوحة الإدارة: لصاحب التطبيق بس. أرقام التشغيل والحسابات والدعوات،
+// ومابتفتحش أي بيانات صحية ومابتغيّرش أي موافقة. التفعيل بكود مرة واحدة.
+import { tr, LANG } from './i18n.js';
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, Users, Stethoscope, KeyRound, HardDrive, LogOut, Ban, Activity } from 'lucide-react';
+import { TEAL, Top, Field } from './ui.jsx';
+import { adminState, adminActivate, adminStepDown, portalError } from './portal.js';
+
+const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const kb = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const STATUS = {
+  accepted: ['Active', 'شغال', 'bg-teal-50 text-teal-700'],
+  pending: ['Waiting', 'مستني', 'bg-amber-50 text-amber-700'],
+  revoked: ['Stopped', 'متوقف', 'bg-slate-100 text-slate-500'],
+  expired: ['Expired', 'انتهت', 'bg-slate-100 text-slate-500'],
+};
+
+function Stat({ icon: Icon, label, value, sub }) {
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-sm">
+      <p className="flex items-center gap-2 text-xs text-slate-500"><Icon className="h-4 w-4 text-teal-600" /> {label}</p>
+      <p className="mt-1 text-2xl font-bold text-slate-800">{value}</p>
+      {sub && <p className="text-xs text-slate-400">{sub}</p>}
+    </div>
+  );
+}
+
+export default function Admin({ onBack, say }) {
+  const [state, setState] = useState(null);
+  const [err, setErr] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    try { setState(await adminState()); }
+    catch (e) { setErr(portalError(e.code)); setState({ admin: false, setupAvailable: false }); }
+  };
+  useEffect(() => { load(); }, []);
+
+  const activate = async (e) => {
+    e.preventDefault();
+    setBusy(true); setErr('');
+    try { setState(await adminActivate(code)); setCode(''); say(tr('Admin access is on for this account.', 'دخول المسؤول اتفعّل على الحساب ده.')); }
+    catch (e2) { setErr(portalError(e2.code)); }
+    setBusy(false);
+  };
+
+  const stepDown = async () => {
+    if (!window.confirm(tr('Remove admin access from this account?', 'تشيل دخول المسؤول من الحساب ده؟'))) return;
+    try { setState(await adminStepDown()); }
+    catch (e) { setErr(portalError(e.code)); }
+  };
+
+  if (!state) {
+    return (
+      <div className="pb-10">
+        <Top title="Admin dashboard" onBack={onBack} />
+        <p className="px-5 text-sm text-slate-500">{err || tr('Loading…', 'بيحمّل…')}</p>
+      </div>
+    );
+  }
+
+  if (!state.admin) {
+    return (
+      <div className="pb-10">
+        <Top title="Admin dashboard" onBack={onBack} />
+        <div className="space-y-3 px-5">
+          <div className="rounded-2xl bg-white p-4 shadow-sm">
+            <p className="flex items-center gap-2 font-semibold text-slate-800"><ShieldCheck className="h-4 w-4 text-teal-600" /> {tr('The owner only', 'صاحب التطبيق بس')}</p>
+            <p className="mt-1 text-sm text-slate-600">{tr('This dashboard belongs to the owner of the app. It shows running numbers and accounts, never anyone\'s health record. Activate it once on the owner account with the code you were given.', 'اللوحة دي لصاحب التطبيق. بتوري أرقام التشغيل والحسابات، ومابتعرضش سجل صحي لحد. بتتفعّل مرة واحدة على حساب صاحب التطبيق بالكود اللي معاه.')}</p>
+          </div>
+          {err && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{err}</p>}
+          {state.setupAvailable ? (
+            <form onSubmit={activate} className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
+              <Field label="Activation code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="CM-XXXX-XXXX" dir="ltr" />
+              <button disabled={busy} className={`w-full rounded-xl py-3 font-semibold disabled:opacity-60 ${TEAL}`}>{busy ? tr('Checking…', 'بيتحقق…') : tr('Activate admin access', 'فعّل دخول المسؤول')}</button>
+            </form>
+          ) : (
+            <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 shadow-sm">{tr('No activation codes are left. To turn the dashboard on, set ADMIN_EMAILS on the server to the owner email.', 'مفيش كودات تفعيل فاضلة. عشان تشغّل اللوحة، حدّد ADMIN_EMAILS على السيرفر بإيميل صاحب التطبيق.')}</p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const s = state;
+  return (
+    <div className="pb-10">
+      <Top title="Admin dashboard" onBack={onBack} right={<button onClick={stepDown} aria-label={tr('Step down', 'إلغاء التفعيل')} className="rounded-full bg-white p-2 shadow-sm ring-1 ring-slate-200"><LogOut className="h-4 w-4 text-slate-600" /></button>} />
+      <div className="space-y-3 px-5">
+        <div className="grid grid-cols-2 gap-3">
+          <Stat icon={Users} label={tr('Accounts', 'الحسابات')} value={s.accounts.total} sub={`${s.accounts.newThisWeek} ${tr('new this week', 'جديد الأسبوع ده')}`} />
+          <Stat icon={Stethoscope} label={tr('Doctor accounts', 'حسابات دكاترة')} value={s.accounts.doctors} sub={`${s.consents.active} ${tr('active consents', 'موافقة شغالة')}`} />
+          <Stat icon={ShieldCheck} label={tr('Waiting invitations', 'دعوات مستنية')} value={s.consents.pending} sub={`${s.consents.stopped} ${tr('stopped', 'متوقفة')}`} />
+          <Stat icon={HardDrive} label={tr('Records stored', 'سجلات محفوظة')} value={s.accounts.withData} sub={kb(s.storage.bytes)} />
+        </div>
+
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <p className="mb-2 flex items-center gap-2 font-semibold text-slate-800"><Users className="h-4 w-4 text-teal-600" /> {tr('Latest accounts', 'آخر الحسابات')}</p>
+          <div className="divide-y divide-slate-100">
+            {s.rows.length === 0 && <p className="py-2 text-sm text-slate-500">{tr('No accounts yet.', 'مفيش حسابات لسه.')}</p>}
+            {s.rows.map((r, i) => (
+              <div key={i} className="flex items-center justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-slate-800" dir="auto">{r.name}{r.role === 'doctor' && <span className="ms-1 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">{tr('doctor', 'دكتور')}</span>}</p>
+                  <p dir="ltr" className="truncate text-xs text-slate-500">{r.email}</p>
+                </div>
+                <div className="shrink-0 text-end">
+                  <p className="text-xs text-slate-500">{kb(r.dataBytes)}</p>
+                  <p className="text-[10px] text-slate-400">{when(r.createdAt)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-slate-400">{tr('Emails are masked. The dashboard never opens a health record.', 'الإيميلات متخفي جزء منها. اللوحة مابتفتحش سجل صحي.')}</p>
+        </div>
+
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <p className="mb-2 flex items-center gap-2 font-semibold text-slate-800"><Stethoscope className="h-4 w-4 text-teal-600" /> {tr('Doctor consents', 'موافقات الدكاترة')}</p>
+          {s.consentsList.length === 0 && <p className="py-2 text-sm text-slate-500">{tr('No doctor invitations yet.', 'مفيش دعوات دكاترة لسه.')}</p>}
+          <div className="divide-y divide-slate-100">
+            {s.consentsList.map((c, i) => {
+              const [en, ar, chip] = STATUS[c.status] || STATUS.revoked;
+              return (
+                <div key={i} className="py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm text-slate-800"><span dir="auto">{c.patient}</span> → <span dir="auto">{c.doctor}</span></p>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${chip}`}>{tr(en, ar)}</span>
+                  </div>
+                  <p className="text-xs text-slate-500">{c.scope.length} {tr('parts shared', 'أجزاء متشاركة')} · {c.grantedAt ? `${tr('granted', 'اتعملت')} ${when(c.grantedAt)}` : `${tr('invited', 'اتعملت دعوة')} ${when(c.createdAt)}`}{c.expiresAt ? ` · ${tr('until', 'لحد')} ${when(c.expiresAt)}` : ''}</p>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[11px] text-slate-400">{tr('The admin can see that a consent exists, not what it contains, and cannot change it. Only the patient grants or stops it.', 'المسؤول بيشوف إن فيه موافقة، مش اللي جواها، ومابيغيّرهاش. المريض بس هو اللي بيمنحها أو يوقفها.')}</p>
+        </div>
+
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <p className="flex items-center gap-2 text-sm text-slate-600"><Activity className="h-4 w-4 text-teal-600" /> {tr('This dashboard is read-only. Every activation and every step down is recorded in the account activity log.', 'اللوحة دي للقراءة بس. كل تفعيل أو إلغاء بيتسجل في سجل التغييرات بتاع الحساب.')}</p>
+        </div>
+        <button onClick={stepDown} className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 py-3 font-semibold text-red-600"><Ban className="h-4 w-4" /> {tr('Remove admin access from this account', 'شيل دخول المسؤول من الحساب ده')}</button>
+      </div>
+    </div>
+  );
+}

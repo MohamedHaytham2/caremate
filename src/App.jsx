@@ -19,6 +19,11 @@ import CarePlan, { planSummary, dueOn, isDone as planDone, today as planToday } 
 import Scan from './Scan.jsx';
 import Interactions from './Interactions.jsx';
 import Doctor from './Doctor.jsx';
+import DoctorAccess from './DoctorAccess.jsx';
+import DoctorDesk, { DoctorInvite } from './DoctorDesk.jsx';
+import Admin from './Admin.jsx';
+import ActivityLog from './Activity.jsx';
+import { adminState } from './portal.js';
 import Journey from './Journey.jsx';
 import Family from './Family.jsx';
 import Vaccines from './Vaccines.jsx';
@@ -112,6 +117,13 @@ export default function App({ session }) {
   const [ask, setAsk] = useState('');
   const [question, setQuestion] = useState('');
   const [skipFor, setSkipFor] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  // هل الحساب ده مسؤول التطبيق؟ بنسأل مرة واحدة بعد الدخول
+  useEffect(() => {
+    if (session?.state !== 'in') return;
+    adminState().then((d) => setIsAdmin(!!d.admin)).catch(() => setIsAdmin(false));
+  }, [session?.state]);
 
   // إشعارات الأدوية: بتشتغل طول ما التطبيق مفتوح
   const [perm, setPerm] = useState(() => (window.Notification ? Notification.permission : 'unsupported'));
@@ -291,6 +303,13 @@ export default function App({ session }) {
   // رابط الدكتور: صفحة قراءة بس، من غير تسجيل دخول
   const shareToken = new URLSearchParams(window.location.search).get('s');
   if (shareToken) return <SharedView token={shareToken} />;
+
+  // دعوة دكتور: صفحة إنشاء حساب الدكتور من غير تسجيل دخول
+  const inviteToken = new URLSearchParams(window.location.search).get('d');
+  if (inviteToken) return <DoctorInvite token={inviteToken} />;
+
+  // حساب الدكتور بيفتح داشبورد المرضى بدل شاشات المريض
+  if (session?.state === 'in' && user?.role === 'doctor') return <DoctorDesk user={user} onLogout={signOut} />;
 
   let body = null;
 
@@ -635,8 +654,12 @@ export default function App({ session }) {
     <Interactions meds={sorted} record={{ profile, allergies: profile.allergies, conditions: profile.conditions }} cache={interactions} setCache={setInteractions} onBack={() => { setMedTab('All'); go('meds'); }} say={say} />
   );
 
+  if (screen === 'doctorAccess') body = <DoctorAccess onBack={() => go('doctor')} say={say} />;
+  if (screen === 'activity') body = <ActivityLog onBack={() => go('profile')} />;
+  if (screen === 'admin') body = <Admin onBack={() => go('profile')} say={say} />;
+
   if (screen === 'doctor') body = (
-    <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={() => go('profile')} say={say} />
+    <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={() => go('profile')} onAccess={() => go('doctorAccess')} say={say} />
   );
 
   if (screen === 'trends') body = (
@@ -911,7 +934,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ...(isAdmin ? [['Admin dashboard', 'admin']] : []), ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />

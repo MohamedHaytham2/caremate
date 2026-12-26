@@ -4,9 +4,21 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.2';
+export const VERSION = '1.3';
 
 export const RELEASES = [
+  {
+    v: '1.3',
+    date: '2026-12-26',
+    title: ['Phase 3: doctor accounts, the owner dashboard and the change log', 'المرحلة الثالثة: حسابات الدكاترة ولوحة صاحب التطبيق وسجل التغييرات'],
+    items: [
+      ['Doctor accounts by your invitation: you write the doctor\'s email, tick exactly what they may see, choose how long, and they create their own account from a one-time link', 'حسابات دكاترة بدعوتك: تكتب إيميل الدكتور، وتعلّم بالظبط اللي يشوفه، وتحدد المدة، وهو بيعمل حسابه من رابط مرة واحدة'],
+      ['A doctor dashboard that reads only what each patient allowed, cut on the server so nothing else ever reaches the doctor, with a note the patient sees in the app', 'داشبورد للدكتور بيقرا اللي كل مريض سمح بيه بس، ومقطوع على السيرفر فمفيش حاجة تانية بتوصل للدكتور، ومعاه ملاحظة المريض بيشوفها في التطبيق'],
+      ['Every consent is revocable in one tap, and the patient can change what the doctor sees or the period at any moment', 'كل موافقة بتتلغي بضغطة، والمريض يقدر يغيّر اللي الدكتور بيشوفه أو المدة في أي وقت'],
+      ['A change log on the account: sign-ins, saves, doctor invitations, every time a doctor opens the record, and every time access is granted or stopped', 'سجل تغييرات على الحساب: الدخول والحفظ ودعوات الدكاترة، وكل مرة دكتور يفتح السجل، وكل مرة وصول بيتعمله منح أو إيقاف'],
+      ['An owner dashboard for the app account only, switched on with a one-time code: running numbers, accounts and consents, and it never opens a health record', 'لوحة لصاحب التطبيق بس، بتتفعّل بكود مرة واحدة: أرقام التشغيل والحسابات والموافقات، ومابتفتحش أي سجل صحي'],
+    ],
+  },
   {
     v: '1.2',
     date: '2026-12-26',

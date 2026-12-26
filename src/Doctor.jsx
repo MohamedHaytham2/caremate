@@ -2,14 +2,14 @@
 // من غير حساب ويكتب تعليماته، والتعليمات بترجع للمريض هنا مع سجل بكل مرة اتشارك فيها.
 import { tr, LANG } from './i18n.js';
 import React, { useEffect, useState } from 'react';
-import { Share2, Copy, Check, Link2, Ban, RefreshCw, MessageSquare, Clock, AlertTriangle, ShieldCheck, ExternalLink } from 'lucide-react';
+import { Share2, Copy, Check, Link2, Ban, RefreshCw, MessageSquare, Clock, AlertTriangle, ShieldCheck, ExternalLink, ChevronRight } from 'lucide-react';
 import { TEAL, Top, Field } from './ui.jsx';
 import { listShares, createShare, revokeShare, shareLink, shareError } from './share.js';
 
 const fmt = (ts) => new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const DAYS = [[1, '24 hours', '٢٤ ساعة'], [7, '7 days', '٧ أيام'], [30, '30 days', '٣٠ يوم']];
 
-export default function Doctor({ buildSnapshot, ownerName, onBack, say }) {
+export default function Doctor({ buildSnapshot, ownerName, onBack, onAccess, say }) {
   const [shares, setShares] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -62,6 +62,13 @@ export default function Doctor({ buildSnapshot, ownerName, onBack, say }) {
     <div className="pb-10">
       <Top title="Doctor communication" onBack={onBack} />
       <div className="px-5 space-y-3 md:max-w-lg md:mx-auto">
+        <button onClick={onAccess} className="flex w-full items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-teal-600 to-blue-800 p-4 text-start text-white shadow-sm">
+          <span>
+            <span className="flex items-center gap-2 font-semibold"><ShieldCheck className="w-4 h-4" /> {tr('Doctor accounts with your consent', 'حسابات دكاترة بموافقتك')}</span>
+            <span className="mt-0.5 block text-xs opacity-90">{tr('Invite a doctor, choose exactly what they see, and stop it any time', 'اعمل دعوة لدكتور، اختار بالظبط اللي يشوفه، ووقفه في أي وقت')}</span>
+          </span>
+          <ChevronRight className="w-5 h-5 shrink-0" />
+        </button>
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="flex items-center gap-2 font-semibold text-slate-800"><Share2 className="w-4 h-4 text-teal-600" /> {tr('Send your doctor a link', 'ابعت للدكتور رابط')}</p>
           <p className="mt-1 text-sm text-slate-600">{tr('The link opens a read-only page with your report and medicine list. Your doctor needs no account: they open it, read it, and can write instructions that come back to you here.', 'الرابط بيفتح صفحة قراءة بس فيها تقريرك وقائمة أدويتك. الدكتور مش محتاج حساب: يفتحه، يقراه، ويكتب تعليمات ترجع لك هنا.')}</p>

@@ -3,6 +3,7 @@
 import { get, set } from './store.js';
 import { send, readJson } from './http.js';
 import { currentUser } from './auth.js';
+import { logEvent } from './audit.js';
 
 const MAX_DATA = 4 * 1024 * 1024;
 
@@ -21,8 +22,13 @@ export async function handleData(req, res) {
       const body = await readJson(req, MAX_DATA);
       const data = body?.data;
       if (!data || typeof data !== 'object' || Array.isArray(data)) return send(res, 400, { error: 'bad_request' });
+      const prev = await get(key);
+      const before = (prev && prev.data) || {};
+      const changed = Object.keys(data).filter((k) => before[k] !== data[k]);
+      const removed = Object.keys(before).filter((k) => !(k in data));
       const updatedAt = Date.now();
       await set(key, { data, updatedAt });
+      if (changed.length || removed.length) await logEvent(user.id, 'data.save', { changed: changed.slice(0, 10), removed: removed.slice(0, 10) });
       return send(res, 200, { updatedAt });
     }
 
