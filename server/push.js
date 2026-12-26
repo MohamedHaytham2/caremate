@@ -1,13 +1,12 @@
 // إشعارات حقيقية على الجهاز حتى لو التطبيق مقفول: Web Push بمفاتيح VAPID بتتعمل هنا وتتحفظ في المخزن.
 // المحرك اللي بيبعت هو /api/tick، وبيتنادى من GitHub Actions كل 5 دقايق (مجاني، من غير حساب جديد).
-import { createRequire } from 'node:module';
 import { get, set, del } from './store.js';
 import { send } from './http.js';
 import { currentUser } from './auth.js';
 import { readData } from './vault.js';
 
-const require = createRequire(import.meta.url);
-const webpush = require('web-push');
+// استيراد ثابت (named) عشان Vercel يضم المكتبة للـ function bundle
+import * as webpush from 'web-push';
 
 const VAPID = 'cm:vapid';
 // توكن تنشيط الإشعارات. مش بيدي أي وصول لبيانات حد، وظيفته الوحيدة إنه يشغّل الفحص.
