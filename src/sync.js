@@ -42,14 +42,24 @@ const legacyEmail = () => {
   catch { return ''; }
 };
 
+// لو مقدرناش نقرا بيانات الحساب، مش بنكتب فوقها. ده بيمنع إن جهاز جديد أو نسخة
+// من غير مفتاح التشفير تمسح بيانات محفوظة.
+let readBlocked = false;
+export const isReadBlocked = () => readBlocked;
+
 async function fetchRemote() {
   const res = await fetch('/api/data', { credentials: 'same-origin', cache: 'no-store' });
   if (res.status === 401) throw Object.assign(new Error('auth'), { code: 'auth' });
+  if (res.status === 503) {
+    const body = await res.json().catch(() => ({}));
+    throw Object.assign(new Error(body.error || 'locked'), { code: body.error === 'locked' ? 'locked' : 'server' });
+  }
   if (!res.ok) throw new Error('server');
   return res.json();
 }
 
 export async function pushRemote(map = collect()) {
+  if (readBlocked) throw Object.assign(new Error('locked'), { code: 'locked' });
   const res = await fetch('/api/data', {
     method: 'PUT',
     credentials: 'same-origin',
@@ -70,7 +80,15 @@ export async function hydrate(user) {
   const sameEmail = legacyEmail() === String(user.email || '').toLowerCase();
 
   let remote = { data: null, updatedAt: 0 };
-  try { remote = await fetchRemote(); } catch (e) { if (e.code === 'auth') throw e; }
+  let blocked = '';
+  try { remote = await fetchRemote(); } catch (e) {
+    if (e.code === 'auth') throw e;
+    blocked = e.code === 'locked' ? 'locked' : 'server';
+  }
+
+  // مقدرناش نقرا من السيرفر: لا نرفع ولا نمسح حاجة، بنرجع ونقول للواجهة
+  if (blocked) { readBlocked = true; return blocked; }
+  readBlocked = false;
 
   if (remote.data) {
     if (sameOwner && localHas && localUpdatedAt() > remote.updatedAt) {
@@ -100,8 +118,10 @@ export async function bootstrap() {
   try {
     const user = await me();
     localStorage.setItem('caremate2:user', JSON.stringify(user));
+    let locked = false;
     try { await hydrate(user); } catch {}
-    return { state: 'in', user };
+    locked = readBlocked;
+    return { state: 'in', user, locked };
   } catch (e) {
     if (e.code === 'offline') {
       const cached = JSON.parse(localStorage.getItem('caremate2:user') || 'null');

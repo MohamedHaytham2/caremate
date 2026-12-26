@@ -465,6 +465,7 @@ export default function App({ session }) {
           </button>
         </div>
         {session?.offline && <p className="md:col-span-2 mx-5 mt-3 rounded-xl bg-amber-50 p-2 text-xs text-amber-800">{tr('No internet: changes are saved on this device and sync when you are back online.', 'مفيش إنترنت: التغييرات محفوظة على الجهاز وهتتزامن لما النت يرجع.')}</p>}
+        {session?.locked && <p className="md:col-span-2 mx-5 mt-3 rounded-xl bg-rose-50 p-2 text-xs text-rose-800">{tr('Your account data could not be read from the server, so nothing is being saved right now - this protects what is already stored. Try again in a few minutes.', 'مش قادرين نقرا بيانات حسابك من السيرفر، فمفيش حاجة بتتحفظ دلوقتي - ده عشان منضيّعش اللي متخزن. جرّب تاني بعد شوية.')}</p>}
         <form onSubmit={(e) => { e.preventDefault(); setQuestion(ask.trim()); setAsk(''); go('assistant'); }} className="md:col-span-2 mx-5 mt-5 rounded-3xl border border-teal-100 bg-gradient-to-b from-teal-50 to-white p-4 shadow-sm">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-white"><Sparkles className="w-5 h-5" /></span>
@@ -1009,6 +1010,7 @@ export default function App({ session }) {
                 [tr('Reminders with the app closed', 'تنبيهات والتطبيق مقفول'), (
                   <div className="space-y-2">
                     <p className="text-xs text-slate-500">{tr('Turns on real push: the server checks your doses every 5 minutes and the phone rings even if the app is not open.', 'بيشغّل إشعارات حقيقية: السيرفر بيشوف جرعاتك كل ٥ دقايق والموبايل بيرن حتى لو التطبيق مش مفتوح.')}</p>
+                    {/iPhone|iPad|iPod/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{tr('On iPhone: add CareMate to the Home Screen first (Share > Add to Home Screen), then open it from there and turn this on. iOS only allows background reminders for installed apps.', 'على الآيفون: ضيف CareMate للشاشة الرئيسية الأول (مشاركة ← إضافة إلى الشاشة الرئيسية)، وبعدها افتحه من هناك وشغّل الزرار. الآيفون مابيسمحش بالتنبيهات في الخلفية غير للتطبيقات المضافة.')}</p>}
                     {!pushSupported() ? <p className="text-sm text-slate-600">{tr('This browser does not support background push.', 'المتصفح ده مش بيدعم الإشعارات في الخلفية.')}</p> : (
                       <button onClick={async () => {
                         try {
