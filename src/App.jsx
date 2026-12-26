@@ -132,6 +132,18 @@ export default function App({ session }) {
     window.history.replaceState({}, '', window.location.pathname);
   }, []);
 
+  // زرار "خدتها" والتطبيق مفتوح: السيرفس ووركر بيبعت رسالة بدل ما يفتح نافذة جديدة
+  useEffect(() => {
+    const onMsg = (e) => {
+      const d = e.data || {};
+      if (d.type !== 'taken' || !d.medId) return;
+      setMeds((cur) => cur.map((m) => (String(m.id) === String(d.medId) ? { ...m, done: { ...(m.done || {}), [today()]: true } } : m)));
+    };
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg);
+  }, []);
+
   // هل الحساب ده مسؤول التطبيق؟ بنسأل مرة واحدة بعد الدخول
   useEffect(() => {
     if (session?.state !== 'in') return;
