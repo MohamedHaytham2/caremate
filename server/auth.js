@@ -185,7 +185,7 @@ const codeKey = (kind, userId) => `cm:${kind}:${userId}`;
 async function issueCode(kind, userId, email) {
   const code = newSix();
   await set(codeKey(kind, userId), { h: hashSix(code), exp: Date.now() + 15 * 60 * 1000, tries: 0 });
-  const mail = codeMail(code, kind);
+  const mail = codeMail(code, kind === 'emailcode' ? 'verify' : 'reset');
   await sendMail({ to: email, ...mail });
 }
 
