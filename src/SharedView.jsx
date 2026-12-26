@@ -64,7 +64,12 @@ export default function SharedView({ token }) {
   const s = share.snapshot || {};
   const p = s.patient || {};
   const vitals = s.vitals || {};
-  const last = (arr) => (Array.isArray(arr) && arr.length ? arr[arr.length - 1].v : '');
+  // القراءات ممكن تكون أرقام أو {d, v}، فبناخد القيمة من الاتنين
+  const last = (arr) => {
+    if (!Array.isArray(arr) || !arr.length) return '';
+    const x = arr[arr.length - 1];
+    return typeof x === 'number' ? x : (x?.v ?? '');
+  };
 
   return (
     <div className="min-h-screen bg-slate-100 py-6">
@@ -101,7 +106,7 @@ export default function SharedView({ token }) {
               <Box title={tr('Recent symptoms', 'أعراض حديثة')}>
                 {s.symptoms.map((x, i) => (
                   <div key={i} className="border-b border-slate-100 py-1.5 text-sm">
-                    <span className="font-medium text-slate-800">{x.date}</span> · {x.label || t(SYMPTOM_LABEL[x.symptom]) || x.symptom}
+                    <span className="font-medium text-slate-800">{x.date}</span> · {t(SYMPTOM_LABEL[x.symptom]) || t(SYMPTOM_LABEL[x.label]) || x.label || x.symptom}
                     {x.severity ? <span className="text-slate-500"> · {tr('severity', 'شدة')} {x.severity}/10</span> : null}
                     {x.regions?.length ? <span className="text-slate-500"> · {x.regions.map((r) => t(REGION_LABEL[r]) || r).join(', ')}</span> : null}
                     {x.notes ? <p className="text-slate-500">{x.notes}</p> : null}
