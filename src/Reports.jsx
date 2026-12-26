@@ -178,7 +178,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
                   <tr key={v.en} className="border-b border-slate-100">
                     <td className="py-1">{tr(v.en, v.ar)}</td>
                     <td>{v.latest ?? '—'} <span className="text-xs text-slate-500">{v.latest != null ? v.unit : ''}</span></td>
-                    <td>{v.count}{v.undated ? ` ${tr('(earlier, no date)', '(قديمة، من غير تاريخ)')}` : ''}</td>
+                    <td>{v.undated ? tr('earlier, no date', 'قديمة، من غير تاريخ') : v.count}</td>
                   </tr>
                 ))}
               </tbody>
