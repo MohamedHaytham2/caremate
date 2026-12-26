@@ -1,6 +1,6 @@
 import { tr, LANG, switchLang } from './i18n.js';
 import { Mail as MailIcon, Linkedin as LinkedinIcon, Facebook as FacebookIcon, Instagram as InstagramIcon } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
   Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
@@ -10,6 +10,8 @@ import { TEAL, Field, Top } from './ui.jsx';
 import { getTheme, setTheme } from './theme.js';
 import History, { byDate } from './History.jsx';
 import Assistant from './Assistant.jsx';
+import { signUp, logIn, logOut } from './auth.js';
+import { pushRemote, clearData } from './sync.js';
 
 function useLocal(key, initial) {
   const [v, setV] = useState(() => {
@@ -52,9 +54,9 @@ function Chart({ data, color = '#0d9488', min, max, pad = 10 }) {
   );
 }
 
-export default function App() {
-  const [user, setUser] = useLocal('user', null);
-  const [screen, setScreen] = useState(user ? 'home' : 'splash');
+export default function App({ session }) {
+  const [user, setUser] = useLocal('user', session?.user || null);
+  const [screen, setScreen] = useState(session?.state === 'in' ? 'home' : 'splash');
   const [meds, setMeds] = useLocal('meds', []);
   const [bp, setBp] = useLocal('bp', []);
   const [sugar, setSugar] = useLocal('sugar', []);
@@ -64,6 +66,7 @@ export default function App() {
   const [contacts, setContacts] = useLocal('contacts', []);
   const [toast, setToast] = useState('');
   const [auth, setAuth] = useState({ name: '', email: '', password: '', confirm: '' });
+  const [busyAuth, setBusyAuth] = useState(false);
   const [tab, setTab] = useState('Upcoming');
   const [medTab, setMedTab] = useState('All');
   const [date, setDate] = useState(today());
@@ -148,14 +151,48 @@ export default function App() {
   const toggle = (id, d) => setMeds(meds.map((m) => m.id === id ? { ...m, done: { ...m.done, [d]: !m.done[d] } } : m));
   const sorted = [...meds].sort((a, b) => a.time.localeCompare(b.time));
 
-  const signIn = (e, signup) => {
+  const signIn = async (e, signup) => {
     e.preventDefault();
+    if (busyAuth) return;
     if (!auth.email || !auth.password) return say('Enter your email and password.');
-    if (signup && (!auth.name || auth.password !== auth.confirm)) return say(!auth.name ? 'Enter your name.' : 'Passwords do not match.');
-    setUser({ name: signup ? auth.name : (user?.name || auth.email.split('@')[0]), email: auth.email });
-    setAuth({ name: '', email: '', password: '', confirm: '' });
-    go('home');
+    if (signup && !auth.name) return say('Enter your name.');
+    if (signup && auth.password !== auth.confirm) return say('Passwords do not match.');
+    setBusyAuth(true);
+    try {
+      if (signup) await signUp(auth.name, auth.email, auth.password);
+      else await logIn(auth.email, auth.password);
+      // الجلسة بقت موجودة: نعيد التحميل عشان التطبيق يقرا بيانات الحساب من السيرفر
+      window.location.reload();
+    } catch (err) {
+      say(err.message);
+      setBusyAuth(false);
+    }
   };
+
+  const signOut = async () => {
+    if (!window.confirm(tr('Log out of this account? Your data stays saved in the account.', 'تسجل الخروج من الحساب ده؟ بياناتك محفوظة في الحساب.'))) return;
+    try { await pushRemote(); } catch {}
+    try { await logOut(); } catch {}
+    clearData();
+    localStorage.removeItem('caremate2:user');
+    localStorage.removeItem('caremate2:owner');
+    window.location.reload();
+  };
+
+  // كل تعديل بيتحفظ على الحساب بعد شوية ثواني
+  const syncTimer = useRef(null);
+  useEffect(() => {
+    if (session?.state !== 'in') return;
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    syncTimer.current = setTimeout(() => { pushRemote().catch(() => {}); }, 1500);
+    return () => clearTimeout(syncTimer.current);
+  }, [meds, bp, sugar, temp, pulse, appts, contacts, profile, rx, chat, session?.state]);
+
+  useEffect(() => {
+    const online = () => { pushRemote().catch(() => {}); };
+    window.addEventListener('online', online);
+    return () => window.removeEventListener('online', online);
+  }, []);
 
   // اللي بيتبعت للذكاء الاصطناعي: من غير الاسم أو الإيميل أو التليفون أو الصور
   const record = {
@@ -200,12 +237,13 @@ export default function App() {
         <h2 className="text-2xl font-semibold text-slate-800 mb-1">{tr(su ? 'Create Account' : 'Welcome back')}</h2>
         <p className="text-slate-500 text-sm mb-5">{tr(su ? "Let's create your account" : 'Please log in to your account')}</p>
         <form onSubmit={(e) => signIn(e, su)} className="space-y-3">
-          {su && <Field label="Full name" value={auth.name} onChange={(e) => setAuth({ ...auth, name: e.target.value })} />}
-          <Field label="Email" type="email" value={auth.email} onChange={(e) => setAuth({ ...auth, email: e.target.value })} />
-          <Field label="Password" type="password" value={auth.password} onChange={(e) => setAuth({ ...auth, password: e.target.value })} />
-          {su && <Field label="Confirm password" type="password" value={auth.confirm} onChange={(e) => setAuth({ ...auth, confirm: e.target.value })} />}
+          {su && <Field label="Full name" autoComplete="name" value={auth.name} onChange={(e) => setAuth({ ...auth, name: e.target.value })} />}
+          <Field label="Email" type="email" inputMode="email" autoComplete="email" value={auth.email} onChange={(e) => setAuth({ ...auth, email: e.target.value })} />
+          <Field label="Password" type="password" autoComplete={su ? 'new-password' : 'current-password'} value={auth.password} onChange={(e) => setAuth({ ...auth, password: e.target.value })} />
+          {su && <p className="-mt-1 text-xs text-slate-500">{tr('8 characters or more.', '٨ حروف أو أكثر.')}</p>}
+          {su && <Field label="Confirm password" type="password" autoComplete="new-password" value={auth.confirm} onChange={(e) => setAuth({ ...auth, confirm: e.target.value })} />}
           {su && <label className="flex gap-2 text-sm text-slate-600"><input type="checkbox" required /> {tr("I agree to the Terms & Conditions and Privacy Policy")}</label>}
-          <button className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr(su ? 'Sign Up' : 'Log in')}</button>
+          <button disabled={busyAuth} className={`w-full rounded-xl py-3 font-semibold disabled:opacity-60 ${TEAL}`}>{tr(busyAuth ? 'Please wait...' : su ? 'Sign Up' : 'Log in')}</button>
         </form>
         <p className="text-center mt-6 text-sm text-slate-600">
           {tr(su ? 'Already have an account?' : "Don't have an account?")}{' '}
@@ -230,6 +268,7 @@ export default function App() {
             <Bell className="w-5 h-5" />{next.length > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />}
           </button>
         </div>
+        {session?.offline && <p className="md:col-span-2 mx-5 mt-3 rounded-xl bg-amber-50 p-2 text-xs text-amber-800">{tr('No internet: changes are saved on this device and sync when you are back online.', 'مفيش إنترنت: التغييرات محفوظة على الجهاز وهتتزامن لما النت يرجع.')}</p>}
         <form onSubmit={(e) => { e.preventDefault(); setQuestion(ask.trim()); setAsk(''); go('assistant'); }} className="md:col-span-2 mx-5 mt-5 rounded-3xl border border-teal-100 bg-gradient-to-b from-teal-50 to-white p-4 shadow-sm">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-white"><Sparkles className="w-5 h-5" /></span>
@@ -523,7 +562,7 @@ export default function App() {
 
   if (screen === 'info') {
     const defs = {
-      'Personal Information': [['name', 'Full name'], ['email', 'Email'], ['phone', 'Phone']],
+      'Personal Information': [['name', 'Full name'], ['phone', 'Phone']],
       'Health Goals': [['bpGoal', 'Target systolic BP (mmHg)'], ['sugarGoal', 'Target blood sugar (mg/dL)']],
     };
     const texts = {
@@ -535,7 +574,7 @@ export default function App() {
       e.preventDefault();
       if (page === 'Personal Information') {
         if (!f.name) return say('Enter your name.');
-        setUser({ ...user, name: f.name, email: f.email });
+        setUser({ ...user, name: f.name });
       }
       setProfile({ ...profile, ...Object.fromEntries(fields.filter(([k]) => k !== 'name' && k !== 'email').map(([k]) => [k, f[k] || ''])) });
       say('Saved'); go('profile');
@@ -546,6 +585,13 @@ export default function App() {
         <div className="px-5">
           {fields ? (
             <form onSubmit={save} className="space-y-3">
+              {page === 'Personal Information' && (
+                <div className="rounded-xl bg-white p-4 shadow-sm">
+                  <p className="text-sm text-slate-600">{tr('Email (your login)', 'الإيميل (بيانات الدخول)')}</p>
+                  <p dir="ltr" className="mt-1 break-all text-teal-700">{user?.email}</p>
+                  <p className="mt-2 text-xs text-slate-500">{tr('The email cannot be changed from here yet.', 'الإيميل مش بيتغير من هنا لسه.')}</p>
+                </div>
+              )}
               {fields.map(([k, l]) => <Field key={k} label={l} value={f[k] || ''} onChange={(e) => setForm({ ...f, [k]: e.target.value })} />)}
               <button className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr("Save")}</button>
             </form>
@@ -582,6 +628,7 @@ export default function App() {
           ) : page === 'Help & Support' ? (
             <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3 text-sm text-slate-600 leading-relaxed">
               <p>{tr('CareMate helps you organise your medicines, appointments and health readings in one place. It reminds you of doses, records blood pressure, sugar, temperature and pulse, keeps your medical history, and has an SOS button and an AI assistant. It does not replace your doctor.', 'CareMate بيساعدك تنظم أدويتك ومواعيدك وقياساتك الصحية في مكان واحد. بيفكرك بالجرعات، وبيسجل الضغط والسكر والحرارة والنبض، وبيحفظ تاريخك المرضي، وفيه زر SOS ومساعد ذكي. ومش بديل عن الدكتور.')}</p>
+              <p>{tr('Your account keeps your data: log in on another phone or computer and your records come back with you. Logging out removes the copy on this device only, the account keeps it.', 'حسابك بيحفظ بياناتك: سجل الدخول من موبايل أو كمبيوتر تاني وهتلاقي سجلاتك معاك. لما تسجل الخروج بتتمسح النسخة اللي على الجهاز بس، والحساب بيفضل محفوظ.')}</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -612,7 +659,7 @@ export default function App() {
             <button key={t} onClick={() => { if (to === 'info') setPage(t); go(to); }} className="w-full flex justify-between items-center px-4 py-3.5 text-start text-slate-700">{tr(t)}<ChevronRight className="w-4 h-4 text-slate-400" /></button>
           ))}
         </div>
-        <div className="px-5 mt-4"><button onClick={() => { setUser(null); setChat([]); go('login'); }} className="w-full rounded-xl border border-red-200 text-red-600 py-3 font-semibold flex items-center justify-center gap-2"><LogOut className="w-5 h-5" /> {tr("Log out")}</button></div>
+        <div className="px-5 mt-4"><button onClick={signOut} className="w-full rounded-xl border border-red-200 text-red-600 py-3 font-semibold flex items-center justify-center gap-2"><LogOut className="w-5 h-5" /> {tr("Log out")}</button></div>
       </div>
     );
   }
