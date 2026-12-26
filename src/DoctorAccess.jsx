@@ -36,6 +36,7 @@ export default function DoctorAccess({ onBack, say }) {
   const [copied, setCopied] = useState('');
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState({ scope: [], days: 30 });
+  const [confirmStop, setConfirmStop] = useState('');
 
   const load = async () => {
     try { const d = await myConsents(); setInvites(d.invites || []); }
@@ -56,7 +57,8 @@ export default function DoctorAccess({ onBack, say }) {
   };
 
   const stop = async (inv) => {
-    if (!window.confirm(tr(`Stop ${inv.doctorName}'s access now?`, `توقف وصول ${inv.doctorName} دلوقتي؟`))) return;
+    if (confirmStop !== inv.id) { setConfirmStop(inv.id); return; }
+    setConfirmStop('');
     try { await revokeConsent(inv.id); await load(); say(tr('Access stopped.', 'الوصول اتوقف.')); }
     catch (e) { setErr(portalError(e.code)); }
   };
@@ -146,7 +148,7 @@ export default function DoctorAccess({ onBack, say }) {
                 <div className="mt-3 flex flex-wrap gap-2">
                   {inv.status === 'pending' && <button onClick={() => copy(inv)} className="flex items-center gap-1 rounded-xl border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700">{copied === inv.id ? <Check className="w-3 h-3" /> : <Link2 className="w-3 h-3" />} {tr('Copy the link', 'انسخ الرابط')}</button>}
                   {inv.status !== 'revoked' && <button onClick={() => { setEditing(editing === inv.id ? null : inv.id); setDraft({ scope: inv.scope, days: inv.days }); }} className="flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700">{editing === inv.id ? <X className="w-3 h-3" /> : <Pencil className="w-3 h-3" />} {tr('Change what they see', 'غيّر اللي بيشوفه')}</button>}
-                  {inv.status !== 'revoked' && <button onClick={() => stop(inv)} className="flex items-center gap-1 rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600"><Ban className="w-3 h-3" /> {tr('Stop access', 'وقف الوصول')}</button>}
+                  {inv.status !== 'revoked' && <button onClick={() => stop(inv)} className={`flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold ${confirmStop === inv.id ? 'bg-red-600 text-white' : 'border border-red-200 text-red-600'}`}><Ban className="w-3 h-3" /> {confirmStop === inv.id ? tr('Tap again to stop it', 'دوس تاني عشان توقفه') : tr('Stop access', 'وقف الوصول')}</button>}
                 </div>
                 {editing === inv.id && (
                   <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">

@@ -30,6 +30,7 @@ export default function Admin({ onBack, say }) {
   const [err, setErr] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const load = async () => {
     try { setState(await adminState()); }
@@ -46,7 +47,8 @@ export default function Admin({ onBack, say }) {
   };
 
   const stepDown = async () => {
-    if (!window.confirm(tr('Remove admin access from this account?', 'تشيل دخول المسؤول من الحساب ده؟'))) return;
+    if (!confirming) { setConfirming(true); return; }
+    setConfirming(false);
     try { setState(await adminStepDown()); }
     catch (e) { setErr(portalError(e.code)); }
   };
@@ -92,7 +94,7 @@ export default function Admin({ onBack, say }) {
           <Stat icon={Users} label={tr('Accounts', 'الحسابات')} value={s.accounts.total} sub={`${s.accounts.newThisWeek} ${tr('new this week', 'جديد الأسبوع ده')}`} />
           <Stat icon={Stethoscope} label={tr('Doctor accounts', 'حسابات دكاترة')} value={s.accounts.doctors} sub={`${s.consents.active} ${tr('active consents', 'موافقة شغالة')}`} />
           <Stat icon={ShieldCheck} label={tr('Waiting invitations', 'دعوات مستنية')} value={s.consents.pending} sub={`${s.consents.stopped} ${tr('stopped', 'متوقفة')}`} />
-          <Stat icon={HardDrive} label={tr('Records stored', 'سجلات محفوظة')} value={s.accounts.withData} sub={kb(s.storage.bytes)} />
+          <Stat icon={HardDrive} label={tr('Records stored', 'سجلات محفوظة')} value={s.accounts.withData} sub={<span dir="ltr">{kb(s.storage.bytes)}</span>} />
         </div>
 
         <div className="rounded-2xl bg-white p-4 shadow-sm">
@@ -106,7 +108,7 @@ export default function Admin({ onBack, say }) {
                   <p dir="ltr" className="truncate text-xs text-slate-500">{r.email}</p>
                 </div>
                 <div className="shrink-0 text-end">
-                  <p className="text-xs text-slate-500">{kb(r.dataBytes)}</p>
+                  <p dir="ltr" className="text-xs text-slate-500">{kb(r.dataBytes)}</p>
                   <p className="text-[10px] text-slate-400">{when(r.createdAt)}</p>
                 </div>
               </div>
@@ -138,7 +140,7 @@ export default function Admin({ onBack, say }) {
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="flex items-center gap-2 text-sm text-slate-600"><Activity className="h-4 w-4 text-teal-600" /> {tr('This dashboard is read-only. Every activation and every step down is recorded in the account activity log.', 'اللوحة دي للقراءة بس. كل تفعيل أو إلغاء بيتسجل في سجل التغييرات بتاع الحساب.')}</p>
         </div>
-        <button onClick={stepDown} className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 py-3 font-semibold text-red-600"><Ban className="h-4 w-4" /> {tr('Remove admin access from this account', 'شيل دخول المسؤول من الحساب ده')}</button>
+        <button onClick={stepDown} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${confirming ? 'bg-red-600 text-white' : 'border border-red-200 text-red-600'}`}><Ban className="h-4 w-4" /> {confirming ? tr('Tap again to remove it', 'دوس تاني عشان تشيله') : tr('Remove admin access from this account', 'شيل دخول المسؤول من الحساب ده')}</button>
       </div>
     </div>
   );
