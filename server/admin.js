@@ -10,7 +10,6 @@ import { logEvent } from './audit.js';
 const SETUP_HASHES = [
   '9b3886599c38a3afa94ec9cf015de16340ba2a148c36ac8b252e682e398f2e0c',
   '43d6cf83dfdd11fb7a95039876740ef2a5089deabe3e40c0b78b5e898894ffa0',
-  'e3f06faf0cd94fbc2e2fee4f1c7ed6e83c6045f9cad8a3a1d9e66e786973db9f', // كود مؤقت لمسح حسابين تجربة، بيتشال في الكوميت اللي بعده
 ];
 const ADMINS = 'cm:admins';
 const USED = 'cm:adminused';
@@ -128,22 +127,6 @@ export async function handleAdmin(req, res) {
       await set(ADMINS, [...new Set([...((await get(ADMINS)) || []), user.id])]);
       await logEvent(user.id, 'admin.activated', {});
       return send(res, 200, { admin: true, ...(await stats()) });
-    }
-
-    // مؤقت (هيتشال في الكوميت اللي بعده): مسح حسابات الفحص التجريبية من الموقع الحي
-    if (action === 'purge-proof') {
-      const hash = sha(String(body.code || ''));
-      if (hash !== 'e3f06faf0cd94fbc2e2fee4f1c7ed6e83c6045f9cad8a3a1d9e66e786973db9f') return send(res, 403, { error: 'bad_code' });
-      const ids = (await get('cm:users')) || [];
-      const removed = [];
-      const kept = [];
-      for (const id of ids) {
-        const u = await get(`cm:user:${id}`);
-        const email = String((u && u.email) || '').toLowerCase();
-        if (email.startsWith('proof-') && email.endsWith('@caremate-test.com')) { await purgeAccount(id); removed.push(email); }
-        else kept.push(email);
-      }
-      return send(res, 200, { removed, kept });
     }
 
     if (action === 'delete-account') {
