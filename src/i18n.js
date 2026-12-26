@@ -4,6 +4,9 @@ document.documentElement.lang = LANG;
 document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
 
 const AR = {
+ "Doctor communication": "التواصل مع الدكتور",
+ "Drug interactions": "تفاعل الأدوية",
+ "Scan a medicine": "امسح دوا",
  "Your Health Companion": "رفيقك الصحي",
  "Your Health,": "صحتك",
  "Our Priority": "أولويتنا",
