@@ -47,6 +47,11 @@ const ymd = (raw) => {
   return '';
 };
 
+const bpValue = (raw) => {
+  const m = String(raw || '').match(/(\d{2,3})\s*[/-]\s*(\d{2,3})/);
+  return m ? `${Number(m[1])}/${Number(m[2])}` : '';
+};
+
 const num = (v) => {
   const n = Number(String(v ?? '').replace(',', '.').replace(/[^\d.-]/g, ''));
   return Number.isFinite(n) ? n : null;
@@ -74,8 +79,9 @@ export function parseImport(text) {
       for (const item of data) {
         const kind = TYPE_MAP[String(item.type || item.kind || '').toLowerCase().trim()];
         const date = ymd(item.date || item.day);
-        const value = num(item.value ?? item.v);
-        if (kind && date && value !== null) readings.push({ kind, date, value, raw: `${item.date} ${item.value}` });
+        const raw = String(item.value ?? item.v ?? '');
+        const value = kind === 'bp' ? bpValue(raw) : num(raw);
+        if (kind && date && value !== '' && value !== null) readings.push({ kind, date, value, raw: `${item.date} ${raw}` });
       }
       return { readings, skipped: data.length - readings.length, note: 'json' };
     } catch { return { readings: [], skipped: 0, note: 'bad_json' }; }
@@ -103,9 +109,17 @@ export function parseImport(text) {
       if (sys && dia) { readings.push({ kind: 'bp', date, value: `${sys}/${dia}`, raw: `${sys}/${dia}` }); continue; }
     }
     const kind = TYPE_MAP[String(get(typeCol)).toLowerCase().trim()] || (typeCol < 0 ? 'bp' : '');
-    const value = num(get(valueCol >= 0 ? valueCol : cells.length - 1));
+    const rawValue = get(valueCol >= 0 ? valueCol : cells.length - 1);
+    // الضغط لازم يكون انقباضي/انبساطي، مش رقم واحد
+    if (kind === 'bp') {
+      const bp = bpValue(rawValue);
+      if (!bp) { skipped += 1; continue; }
+      readings.push({ kind, date, value: bp, raw: rawValue });
+      continue;
+    }
+    const value = num(rawValue);
     if (!kind || value === null) { skipped += 1; continue; }
-    readings.push({ kind, date, value, raw: `${get(valueCol >= 0 ? valueCol : cells.length - 1)}` });
+    readings.push({ kind, date, value, raw: rawValue });
   }
   return { readings, skipped, note: hasHeader ? 'csv' : 'csv_no_header' };
 }
