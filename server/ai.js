@@ -349,12 +349,19 @@ export async function handleAI(req, res) {
     if (body.task === 'lookup') {
       const term = String(body.name || '').trim().slice(0, 80);
       if (term.length < 3) throw new HttpError(400, 'bad_request');
-      const approx = await rx(`${RX}/approximateTerm.json?term=${encodeURIComponent(term)}&maxEntries=8`);
-      const cands = (approx?.approximateGroup?.candidate || []).filter((c) => Number(c.score || 0) >= 3).slice(0, 5);
+      const approx = await rx(`${RX}/approximateTerm.json?term=${encodeURIComponent(term)}&maxEntries=12`);
+      const q = term.toLowerCase().replace(/[^a-z0-9]/g, '');
       const matches = [];
-      for (const c of cands) {
+      for (const c of (approx?.approximateGroup?.candidate || [])) {
+        if (Number(c.score || 0) < 3) continue;
         const props = await rx(`${RX}/rxcui/${c.rxcui}/properties.json`);
-        matches.push({ name: props?.properties?.name || c.name, rxcui: c.rxcui });
+        const name = String(props?.properties?.name || c.name || '').trim();
+        if (!name) continue;
+        // بنقبل الاسم لو بادئته قريبة من اللي المستخدم كتبه، مش أي حاجة شبهه
+        const flat = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!flat.startsWith(q.slice(0, Math.min(5, q.length))) && !flat.includes(q)) continue;
+        matches.push({ name, rxcui: c.rxcui });
+        if (matches.length === 5) break;
       }
       return send(200, { matches });
     }
