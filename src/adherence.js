@@ -37,14 +37,22 @@ export const scheduledOn = (m, day) => {
   return true;
 };
 
+// الدوا بيبدأ يتحسب من يوم ما اتضاف، مش من قبله
+const startedOn = (m) => {
+  const n = Number(m.id);
+  return Number.isFinite(n) && n > 1e12 ? ymd(new Date(n)) : null;
+};
+
 export function adherenceFor(meds, from, to) {
   const days = daysBetween(from, to);
   const per = [];
   let due = 0, taken = 0, skipped = 0, missed = 0;
   for (const m of meds) {
     let md = 0, mt = 0, ms = 0, mm = 0;
+    const start = startedOn(m);
     for (const day of days) {
       if (!scheduledOn(m, day)) continue;
+      if (start && day < start) continue;
       const s = doseStatus(m, day);
       if (s === 'pending' || s === 'snoozed') continue;
       md += 1;

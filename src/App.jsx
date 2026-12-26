@@ -14,6 +14,7 @@ import Symptoms from './Symptoms.jsx';
 import Reports from './Reports.jsx';
 import Labs from './Labs.jsx';
 import Adherence from './Adherence.jsx';
+import Releases, { VERSION } from './Releases.jsx';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
 import { signUp, logIn, logOut } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
@@ -503,6 +504,8 @@ export default function App({ session }) {
     <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} onBack={() => go('metrics')} say={say} />
   );
 
+  if (screen === 'releases') body = <Releases onBack={() => go('profile')} />;
+
   if (screen === 'adherence') body = <Adherence meds={sorted} onBack={() => go('meds')} onLog={logDose} />;
 
   if (screen === 'labs') body = <Labs list={labs} setList={setLabs} onBack={() => go('home')} say={say} />;
@@ -697,7 +700,9 @@ export default function App({ session }) {
         <Top title="Profile" />
         <div className="mx-5 rounded-2xl bg-white p-4 shadow-sm flex items-center gap-3">
           <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center text-xl font-bold text-blue-800">{user?.name?.[0]?.toUpperCase()}</div>
-          <div><p className="font-semibold text-slate-800">{user?.name}</p><p className="text-sm text-slate-500">{user?.email}</p></div>
+          <div className="min-w-0"><p className="font-semibold text-slate-800">{user?.name}</p><p className="text-sm text-slate-500">{user?.email}</p>
+            <button onClick={() => go('releases')} className="mt-1 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700">{tr('Version', 'الإصدار')} {VERSION} · {tr("What's new", 'الجديد')}</button>
+          </div>
         </div>
         <div className="mx-5 mt-4 rounded-2xl bg-white shadow-sm divide-y divide-slate-100">
           {items.map(([t, to]) => (
