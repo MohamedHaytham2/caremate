@@ -19,6 +19,7 @@ import CarePlan, { planSummary, dueOn, isDone as planDone, today as planToday } 
 import Scan from './Scan.jsx';
 import Interactions from './Interactions.jsx';
 import Doctor from './Doctor.jsx';
+import Journey from './Journey.jsx';
 import SharedView from './SharedView.jsx';
 import { localCheck } from './interactions-data.js';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
@@ -92,6 +93,7 @@ export default function App({ session }) {
   const [rx, setRx] = useLocal('rx', []);
   const [chat, setChat] = useLocal('chat', []);
   const [interactions, setInteractions] = useLocal('interactions', null);
+  const [checkins, setCheckins] = useLocal('checkins', {});
   const [ask, setAsk] = useState('');
   const [question, setQuestion] = useState('');
   const [skipFor, setSkipFor] = useState(null);
@@ -377,6 +379,15 @@ export default function App({ session }) {
           );
         })()}
         <div className="mx-5 mt-5">
+          <button onClick={() => go('journey')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
+            <span className="text-start">
+              <span className="block font-semibold text-slate-800">{tr('Your daily journey', 'رحلتك اليومية')}</span>
+              <span className="block text-xs text-slate-500">{tr('Everything that happened today, in order, with a daily check-in', 'كل اللي حصل النهارده بالترتيب، مع تسجيل يومي')}</span>
+            </span>
+            <ChevronLeft className="w-5 h-5 text-teal-600" />
+          </button>
+        </div>
+        <div className="mx-5 mt-5">
           <div className="flex justify-between mb-2"><p className="font-semibold text-slate-800">{tr("Upcoming Reminders")}</p><button onClick={() => go('reminders')} className="text-sm text-teal-600">{tr("See all")}</button></div>
           {next.length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-500">{tr(meds.length ? 'All doses taken for today.' : 'No medications yet.')}</p>}
           {next.slice(0, 3).map((m) => (
@@ -594,6 +605,10 @@ export default function App({ session }) {
 
   if (screen === 'doctor') body = (
     <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={() => go('profile')} say={say} />
+  );
+
+  if (screen === 'journey') body = (
+    <Journey meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} plan={plan} appts={appts} checkins={checkins} setCheckins={setCheckins} onBack={() => go('home')} say={say} />
   );
 
   if (screen === 'plan') body = <CarePlan items={plan} setItems={setPlan} onBack={() => go('home')} say={say} />;

@@ -4,9 +4,21 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.1';
+export const VERSION = '1.2';
 
 export const RELEASES = [
+  {
+    v: '1.2',
+    date: '2026-12-26',
+    title: ['Phase 2: assistant, scanning, interactions and your doctor', 'المرحلة الثانية: المساعد والمسح والتفاعلات والدكتور'],
+    items: [
+      ['AI assistant inside the app: ask about your own record in Egyptian Arabic, with a daily limit and an emergency route to 123', 'مساعد ذكي جوه التطبيق: اسأل عن سجلك بالمصري، بحد يومي وتحويل للطوارئ ١٢٣ في الحالات الخطرة'],
+      ['Medicine scanner: photograph the box and it reads the name, active ingredient, strength, form, manufacturer and barcode, and nothing is saved until you confirm or correct it', 'مسح علبة الدوا: صوّر العلبة وهي بتقرا الاسم والمادة الفعالة والتركيز والشكل والشركة والباركود، ومفيش حاجة بتتحفظ غير لما تأكد أو تصحح'],
+      ['Drug interaction checker: compares your medicines with each other, shows severity with the source, warns on the medicines screen when a dangerous pair exists, and points you to the doctor or pharmacist', 'فحص تفاعل الأدوية: بيقارن أدويتك ببعض، وبيوضح الخطورة والمصدر، وبيحذرك على شاشة الأدوية لو فيه تفاعل خطر، وبيوجهك للدكتور أو الصيدلي'],
+      ['Doctor communication: a private link with a read-only copy of your report and medicines, your doctor opens it without an account and writes instructions that come back to you, with a log of every share and a stop button', 'التواصل مع الدكتور: رابط خاص فيه نسخة للقراءة بس من تقريرك وأدويتك، الدكتور يفتحه من غير حساب ويكتب تعليمات ترجع لك، مع سجل بكل مشاركة وزرار إيقاف'],
+      ['Daily health journey: your day in order (doses, plan, readings, symptoms, appointments), a daily check-in for mood, energy and sleep, a streak and the last 7 days', 'الرحلة اليومية: يومك بالترتيب (جرعات وخطة وقياسات وأعراض ومواعيد)، وتسجيل يومي للمزاج والطاقة والنوم، وسلسلة أيام وآخر ٧ أيام'],
+    ],
+  },
   {
     v: '1.1',
     date: '2026-12-26',
