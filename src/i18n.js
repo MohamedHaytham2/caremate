@@ -125,7 +125,7 @@ const AR = {
  "Instructions": "التعليمات",
  "Add to Medications": "إضافة للأدوية",
  "Save history": "حفظ التاريخ المرضي",
- "CareMate v1.0 - your health companion for medications, appointments and health readings.": "CareMate v1.0 - رفيقك الصحي للأدوية والمواعيد والقياسات.",
+ "Your health companion for medications, appointments and health readings.": "رفيقك الصحي للأدوية والمواعيد والقياسات.",
  "Not enough space. Delete an old prescription.": "مفيش مساحة كفاية. امسح روشتة قديمة.",
  "Add a photo, diagnosis or medicines.": "ضيف صورة أو تشخيص أو أدوية.",
  "Review and select at least one medicine.": "اختار دوا واحد على الأقل بعد ما تراجعه.",

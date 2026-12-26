@@ -708,7 +708,7 @@ export default function App({ session }) {
       'Health Goals': [['bpGoal', 'Target systolic BP (mmHg)'], ['sugarGoal', 'Target blood sugar (mg/dL)']],
     };
     const texts = {
-      'About CareMate': 'CareMate v1.0 - your health companion for medications, appointments and health readings.',
+      'About CareMate': 'Your health companion for medications, appointments and health readings.',
     };
     const fields = defs[page];
     const f = { name: user?.name || '', email: user?.email || '', ...profile, ...form };
@@ -775,6 +775,12 @@ export default function App({ session }) {
           ) : (
             <div className="space-y-3">
               <p className="rounded-2xl bg-white p-4 shadow-sm text-slate-600 text-sm leading-relaxed">{tr(texts[page])}</p>
+              {page === 'About CareMate' && (
+                <button onClick={() => go('releases')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 shadow-sm text-sm">
+                  <span className="font-semibold text-slate-800">CareMate</span>
+                  <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700">{tr('Version', 'الإصدار')} {VERSION} · {tr("What's new", 'الجديد')}</span>
+                </button>
+              )}
               {page === 'About CareMate' && (
                 <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3 text-sm">
                   {[['Gmail', 'mohamed.haitham2077@gmail.com', 'mailto:mohamed.haitham2077@gmail.com'], ['LinkedIn', 'Mohamed Haytham', 'https://www.linkedin.com/in/mohamed-haytham-640337383'], ['Facebook', 'Mohamed Haytham', 'https://www.facebook.com/share/1CJtqxKKC4/'], ['Instagram', 'mohamed.haitham_1', 'https://www.instagram.com/mohamed.haitham_1']].map(([name, text, url]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="block rounded-xl border border-slate-200 p-3"><span className="block font-semibold text-slate-800">{name}</span>{React.createElement({ Gmail: MailIcon, LinkedIn: LinkedinIcon, Facebook: FacebookIcon, Instagram: InstagramIcon }[name], { className: 'my-1 w-6 h-6 text-teal-600', 'aria-hidden': true })}<span dir="ltr" className="block text-teal-700 break-all">{text}</span></a>)}
