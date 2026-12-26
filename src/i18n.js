@@ -23,6 +23,7 @@ const AR = {
  "Lifestyle tracker": "متابعة نمط الحياة",
  "Medical documents": "المستندات الطبية",
  "Health trends": "مؤشر التغيرات الصحية",
+ "Health library": "مكتبة الصحة",
  "Type": "النوع",
  "Doctor or place": "الدكتور أو المكان",
  "Title": "العنوان",
