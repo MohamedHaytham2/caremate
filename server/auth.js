@@ -5,6 +5,7 @@ import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypt
 import { get, set, del } from './store.js';
 import { send, readJson, cookies, setCookie, clearCookie, clientIp, limited, resetLimit } from './http.js';
 import { logEvent } from './audit.js';
+import { sendMail, mailOn, codeMail } from './mail.js';
 
 const COOKIE = 'cm_session';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -104,6 +105,8 @@ export async function createAccount({ name, email, password, role = 'patient' })
   const user = { id, name: cleanName, email: cleanEmail, emailLower: cleanEmail.toLowerCase(), role, hash: hashPassword(password), createdAt: new Date().toISOString(), sessionEpoch: 0 };
   await set(`cm:user:${id}`, user);
   await set(emailKey(cleanEmail), id);
+  // أول ما الحساب يتعمل: كود تأكيد على الإيميل لو الإرسال متظبط (وفشله مابيوقفش التسجيل)
+  if (mailOn()) { try { await issueCode('emailcode', id, cleanEmail); } catch (e) { console.error('verify mail', e.message); } }
   await indexUser(id);
   const codes = await setRecovery(id);
   await logEvent(id, 'auth.signup', {});
@@ -174,6 +177,27 @@ async function reset(req, res, body) {
   return send(res, 200, { user: publicUser(user), remaining: list.filter((c) => !c.used).length });
 }
 
+// أكواد الإيميل: ٦ أرقام، متخزن هاشها بس، صالحة ١٥ دقيقة وبعدد محاولات محدود
+const hashSix = (code) => createHash('sha256').update(String(code).replace(/\D/g, '')).digest('hex');
+const newSix = () => String(Math.floor(100000 + Math.random() * 900000));
+const codeKey = (kind, userId) => `cm:${kind}:${userId}`;
+
+async function issueCode(kind, userId, email) {
+  const code = newSix();
+  await set(codeKey(kind, userId), { h: hashSix(code), exp: Date.now() + 15 * 60 * 1000, tries: 0 });
+  const mail = codeMail(code, kind);
+  await sendMail({ to: email, ...mail });
+}
+
+async function checkCode(kind, userId, code) {
+  const rec = await get(codeKey(kind, userId));
+  if (!rec || rec.exp < Date.now()) return false;
+  if ((rec.tries || 0) >= 6) return false;
+  if (rec.h !== hashSix(code)) { rec.tries = (rec.tries || 0) + 1; await set(codeKey(kind, userId), rec); return false; }
+  await del(codeKey(kind, userId));
+  return true;
+}
+
 // كل مسارات الحساب من مكان واحد: POST /api/auth مع {action}
 export async function handleAuth(req, res) {
   try {
@@ -210,6 +234,63 @@ export async function handleAuth(req, res) {
       await openSession(req, res, user.id);
       await logEvent(user.id, 'auth.password', {});
       return send(res, 200, { ok: true });
+    }
+    if (action === 'mail-status') {
+      const user = await currentUser(req);
+      if (!user) return bad(res, 401, 'auth');
+      const full = await get(`cm:user:${user.id}`);
+      return send(res, 200, { configured: mailOn(), verified: !!(full && full.emailVerified), email: user.email });
+    }
+    if (action === 'verify-send' || action === 'verify-confirm') {
+      const user = await currentUser(req);
+      if (!user) return bad(res, 401, 'auth');
+      if (!mailOn()) return bad(res, 503, 'mail');
+      if (limited(`vmail:${user.id}`, 5, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
+      const full = await get(`cm:user:${user.id}`);
+      if (!full) return bad(res, 401, 'auth');
+      if (action === 'verify-send') {
+        await issueCode('emailcode', user.id, full.email);
+        await logEvent(user.id, 'auth.verify-sent', {});
+        return send(res, 200, { sent: true, email: full.email });
+      }
+      const ok = await checkCode('emailcode', user.id, String(body.code || ''));
+      if (!ok) return bad(res, 403, 'bad_code');
+      full.emailVerified = true;
+      await set(`cm:user:${user.id}`, full);
+      resetLimit(`vmail:${user.id}`);
+      await logEvent(user.id, 'auth.verified', {});
+      return send(res, 200, { verified: true });
+    }
+    if (action === 'forgot') {
+      const email = String(body.email || '').trim();
+      if (!validEmail(email)) return bad(res, 400, 'invalid_input');
+      if (limited(`forgot:${clientIp(req)}`, 6, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
+      const id = await get(emailKey(email));
+      const full = id ? await get(`cm:user:${id}`) : null;
+      // نفس الرد سواء الحساب موجود أو لأ، عشان محدش يعرف مين مسجل
+      if (full && mailOn()) {
+        try { await issueCode('resetcode', full.id, full.email); await logEvent(full.id, 'auth.forgot-sent', {}); } catch (e) { console.error('forgot mail', e.message); }
+      }
+      return send(res, 200, { ok: true, configured: mailOn() });
+    }
+    if (action === 'reset-email') {
+      const email = String(body.email || '').trim();
+      const code = String(body.code || '');
+      const password = String(body.password || '');
+      if (!validEmail(email) || !code || !validPassword(password)) return bad(res, 400, 'invalid_input');
+      if (limited(`resetmail:${clientIp(req)}`, 10, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
+      const id = await get(emailKey(email));
+      const full = id ? await get(`cm:user:${id}`) : null;
+      if (!full) return bad(res, 403, 'bad_code');
+      const ok = await checkCode('resetcode', full.id, code);
+      if (!ok) return bad(res, 403, 'bad_code');
+      full.hash = hashPassword(password);
+      full.sessionEpoch = (full.sessionEpoch || 0) + 1;
+      await set(`cm:user:${full.id}`, full);
+      resetLimit(`resetmail:${clientIp(req)}`);
+      await openSession(req, res, full.id);
+      await logEvent(full.id, 'auth.reset-email', {});
+      return send(res, 200, { user: publicUser(full) });
     }
     if (action === 'me') {
       const user = await currentUser(req);

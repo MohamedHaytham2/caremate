@@ -44,6 +44,11 @@ export const changePassword = (password, next) => post('/api/auth', { action: 'c
 export const newRecoveryCodes = (password) => post('/api/auth', { action: 'recovery-new', password });
 export const recoveryStatus = () => post('/api/auth', { action: 'recovery-status' });
 export const resetPassword = (email, code, password) => post('/api/auth', { action: 'reset', email, code, password });
+export const mailStatus = () => post('/api/auth', { action: 'mail-status' });
+export const sendVerifyCode = () => post('/api/auth', { action: 'verify-send' });
+export const confirmVerifyCode = (code) => post('/api/auth', { action: 'verify-confirm', code });
+export const forgotPassword = (email) => post('/api/auth', { action: 'forgot', email });
+export const resetByEmail = (email, code, password) => post('/api/auth', { action: 'reset-email', email, code, password });
 export const logIn = (email, password) => post('/api/auth', { action: 'login', email, password });
 export const logOut = () => post('/api/auth', { action: 'logout' });
 
