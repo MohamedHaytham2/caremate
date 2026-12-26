@@ -126,7 +126,13 @@ export async function handleTick(req, res) {
       try {
         await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600 });
         sent += 1;
-        sub.sent = { ...(sub.sent || {}), [first.key]: Date.now() };
+        // بنحتفظ بمفاتيح النهارده بس، عشان السجل ميكبرش مع الشهور
+        const day = ymd(now);
+        const kept = {};
+        for (const [k, v] of Object.entries({ ...(sub.sent || {}), [first.key]: Date.now() })) {
+          if (k.split('@')[1] === day) kept[k] = v;
+        }
+        sub.sent = kept;
         await set(subKey(userId), sub);
         log.push({ user: userId, dose: first.name });
       } catch (e) {

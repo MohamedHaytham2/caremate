@@ -8,4 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: trigger
-        run: curl -fsS --max-time 40 "https://caremate-eight.vercel.app/api/tick?key=Bn4HDfc2EbsAocPSdA2xjL4-" -o /dev/null -w '%{http_code}\n'
+        run: |
+          code=$(curl -sS --max-time 40 -o /dev/null -w '%{http_code}' "https://caremate-eight.vercel.app/api/tick?key=${{ secrets.TICK_KEY }}")
+          echo "tick: $code"
+          test "$code" = "200"
