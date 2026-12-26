@@ -3,7 +3,7 @@
 // بيتحول PDF من متصفح الموبايل نفسه (طباعة → حفظ PDF)، فالعربي بيطلع سليم.
 import { tr } from './i18n.js';
 import React, { useState } from 'react';
-import { FileText, Printer, Share2, Eye } from 'lucide-react';
+import { FileText, Printer, Share2, Eye, Send } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
 import { adherenceFor } from './adherence.js';
 import { planSummary, isDone as planDone } from './CarePlan.jsx';
@@ -23,7 +23,7 @@ const fmtTime = (t) => {
 
 const RANGES = [[7, 'Last 7 days', 'آخر ٧ أيام'], [30, 'Last 30 days', 'آخر ٣٠ يوم'], [90, 'Last 3 months', 'آخر ٣ شهور']];
 
-export default function Reports({ user, profile, meds = [], vitals = {}, symptoms = [], appts = [], rx = [], labs = [], plan = [], onBack, say }) {
+export default function Reports({ user, profile, meds = [], vitals = {}, symptoms = [], appts = [], rx = [], labs = [], plan = [], onBack, onDoctor, say }) {
   const [range, setRange] = useState(30);
   const [custom, setCustom] = useState({ from: back(30), to: today() });
   const [preview, setPreview] = useState(false);
@@ -125,6 +125,11 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
             <button onClick={() => window.print()} className={`rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Printer className="w-5 h-5" /> {tr('Save as PDF', 'احفظ PDF')}</button>
             <button onClick={share} className="rounded-xl border border-teal-600 py-3 font-semibold text-teal-700 flex items-center justify-center gap-2"><Share2 className="w-5 h-5" /> {tr('Share', 'شارك')}</button>
           </div>
+          {onDoctor && (
+            <button onClick={onDoctor} className="mt-2 w-full rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 flex items-center justify-center gap-2">
+              <Send className="w-4 h-4" /> {tr('Send this report to your doctor as a link', 'ابعت التقرير للدكتور كرابط')}
+            </button>
+          )}
           <p className="text-center text-xs text-slate-500">{tr('In the print window choose "Save as PDF" (or "Print to PDF") to get the file, then send it to your doctor.', 'في نافذة الطباعة اختار "حفظ كـ PDF" عشان يطلعلك الملف، وبعدها ابعته للدكتور.')}</p>
           <button onClick={() => setPreview(!preview)} className="w-full rounded-xl border border-slate-200 py-2 text-sm text-slate-600 flex items-center justify-center gap-2"><Eye className="w-4 h-4" /> {preview ? tr('Back to the app view', 'رجّع شكل التطبيق') : tr('See exactly what the PDF looks like', 'شوف شكل الـ PDF بالظبط')}</button>
         </div>

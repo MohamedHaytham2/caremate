@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { handleAI, loadEnv } from './server/ai.js';
 import { handleAuth } from './server/auth.js';
 import { handleData } from './server/data.js';
+import { handleShare } from './server/share.js';
 
 loadEnv();
 const root = fileURLToPath(new URL('./dist', import.meta.url));
@@ -17,6 +18,7 @@ createServer(async (req, res) => {
   if (path === '/api/ai') return handleAI(req, res);
   if (path === '/api/auth') return handleAuth(req, res);
   if (path === '/api/data') return handleData(req, res);
+  if (path === '/api/share') return handleShare(req, res);
   let file = join(root, normalize(path));
   if (!file.startsWith(root + sep) || !extname(file)) file = join(root, 'index.html');
   try {

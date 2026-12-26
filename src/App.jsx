@@ -18,6 +18,8 @@ import Releases, { VERSION } from './Releases.jsx';
 import CarePlan, { planSummary, dueOn, isDone as planDone, today as planToday } from './CarePlan.jsx';
 import Scan from './Scan.jsx';
 import Interactions from './Interactions.jsx';
+import Doctor from './Doctor.jsx';
+import SharedView from './SharedView.jsx';
 import { localCheck } from './interactions-data.js';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
 import { signUp, logIn, logOut } from './auth.js';
@@ -180,6 +182,22 @@ export default function App({ session }) {
   };
   const sorted = [...meds].sort((a, b) => a.time.localeCompare(b.time));
 
+  // نسخة التقرير اللي بتتبعت للدكتور: بيانات للقراءة بس، من غير صور ولا ملفات
+  const buildSnapshot = () => ({
+    generatedAt: new Date().toISOString(),
+    patient: {
+      name: user?.name || '', blood: profile.blood || '', conditions: profile.conditions || '',
+      allergies: profile.allergies || '', weight: profile.weight || '', height: profile.height || '',
+    },
+    meds: sorted.map((m) => ({ name: m.name, dosage: m.dosage, note: m.note || '', freq: m.freq, time: m.time })),
+    vitals: { bp: bp.slice(-10), sugar: sugar.slice(-10), temp: temp.slice(-10), pulse: pulse.slice(-10) },
+    symptoms: [...symptoms].sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`)).slice(-10)
+      .map((x) => ({ date: x.date, label: x.symptom === 'other' ? x.name : x.symptom, severity: x.severity, regions: x.regions || [], notes: x.notes || '' })),
+    labs: labs.slice(-10).map((l) => ({ kind: l.kind, name: l.name, value: l.value, unit: l.unit || '', refLow: l.refLow ?? '', refHigh: l.refHigh ?? '', date: l.date })),
+    plan: plan.slice(0, 20).map((i) => ({ title: i.title, kind: i.kind, due: i.due, repeat: i.repeat, doneToday: planDone(i) })),
+    appts: appts.slice(0, 10).map((a) => ({ doctor: a.doctor, spec: a.spec, date: a.date, time: a.time, place: a.place || '' })),
+  });
+
   const signIn = async (e, signup) => {
     e.preventDefault();
     if (busyAuth) return;
@@ -247,6 +265,10 @@ export default function App({ session }) {
 
   const nav = [['home', Home, 'Home'], ['meds', Pill, 'Medications'], ['metrics', FileText, 'Reports'], ['profile', User, 'Profile']];
   const showNav = ['home', 'meds', 'metrics', 'profile'].includes(screen);
+
+  // رابط الدكتور: صفحة قراءة بس، من غير تسجيل دخول
+  const shareToken = new URLSearchParams(window.location.search).get('s');
+  if (shareToken) return <SharedView token={shareToken} />;
 
   let body = null;
 
@@ -554,7 +576,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'report') body = (
-    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} plan={plan} onBack={() => go('metrics')} say={say} />
+    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} plan={plan} onBack={() => go('metrics')} onDoctor={() => go('doctor')} say={say} />
   );
 
   if (screen === 'scan') body = (
@@ -568,6 +590,10 @@ export default function App({ session }) {
 
   if (screen === 'interactions') body = (
     <Interactions meds={sorted} record={{ profile, allergies: profile.allergies, conditions: profile.conditions }} cache={interactions} setCache={setInteractions} onBack={() => { setMedTab('All'); go('meds'); }} say={say} />
+  );
+
+  if (screen === 'doctor') body = (
+    <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={() => go('profile')} say={say} />
   );
 
   if (screen === 'plan') body = <CarePlan items={plan} setItems={setPlan} onBack={() => go('home')} say={say} />;
@@ -762,7 +788,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />
