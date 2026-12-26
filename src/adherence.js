@@ -38,7 +38,7 @@ export const scheduledOn = (m, day) => {
 };
 
 // الدوا بيبدأ يتحسب من يوم ما اتضاف، مش من قبله
-const startedOn = (m) => {
+export const startedOn = (m) => {
   const n = Number(m.id);
   return Number.isFinite(n) && n > 1e12 ? ymd(new Date(n)) : null;
 };

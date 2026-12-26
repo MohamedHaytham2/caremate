@@ -4,7 +4,7 @@ import { tr } from './i18n.js';
 import React, { useState } from 'react';
 import { Check, Clock, X, AlertTriangle, ChevronRight } from 'lucide-react';
 import { Top } from './ui.jsx';
-import { adherenceFor, daysBack, daysBetween, doseStatus, doseEntry, REASONS, todayStr, scheduledOn } from './adherence.js';
+import { adherenceFor, daysBack, daysBetween, doseStatus, doseEntry, REASONS, todayStr, scheduledOn, startedOn } from './adherence.js';
 
 const COLOR = { taken: '#0d9488', snoozed: '#0284c7', skipped: '#d97706', missed: '#dc2626', pending: '#94a3b8' };
 const LABEL = {
@@ -85,6 +85,8 @@ export default function Adherence({ meds = [], onBack, onLog }) {
                   <p className="text-xs text-slate-500">{tr('History', 'السجل')} · {tr('tap a day to change it', 'دوس على اليوم عشان تغيّره')}</p>
                   {[...days].reverse().map((day) => {
                     if (!scheduledOn(m, day)) return null;
+                    const start = startedOn(m);
+                    if (start && day < start) return null;
                     const st = doseStatus(m, day);
                     const rec = doseEntry(m, day);
                     const reason = rec?.reason ? tr(...(REASONS.find((r) => r[0] === rec.reason)?.slice(1) || ['', ''])) : '';
