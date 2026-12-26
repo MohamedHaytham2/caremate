@@ -282,7 +282,7 @@ async function rx(url) {
 
 export async function verifyMedicine({ name, activeIngredient, strength, form }) {
   // قاعدة الأدوية المصرية الأول: بتعرف الأسماء التجارية المصرية زي كلافيموكس وبانادول
-  const eg = matchEgyptian(name, strength, form);
+  const eg = await matchEgyptian(name, strength, form);
   if (eg) {
     return {
       verified: true,
@@ -367,7 +367,7 @@ export async function handleAI(req, res) {
       const term = String(body.name || '').trim().slice(0, 80);
       if (term.length < 3) throw new HttpError(400, 'bad_request');
       const matches = [];
-      for (const eg of searchEgyptian(term, 6)) {
+      for (const eg of await searchEgyptian(term, 6)) {
         matches.push({ name: eg.name, ar: eg.ar, ingredient: eg.ingredient, manufacturer: eg.manufacturer, strength: eg.strength, form: eg.form, price: eg.price, source: 'Egyptian drug database' });
       }
       if (matches.length >= 5) return send(200, { matches: matches.slice(0, 5) });

@@ -1,9 +1,13 @@
 // البحث في قاعدة الأدوية المصرية (CC0) — من غير أي ذكاء اصطناعي ولا مفتاح.
 // المصدر: github.com/karem505/egyptian-drug-database — 25 ألف دواء مسجل في مصر،
 // بأسماء عربية وإنجليزية والمادة الفعالة والشركة والسعر.
-import RAW from './data/eg-drugs.js';
+
 
 let RECS = null;
+let loading = null;
+
+// الملف بيتقرا من نفس الموقع مرة واحدة ويفضل في الذاكرة
+const origin = () => process.env.SITE_ORIGIN || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${process.env.PORT || 3000}`);
 
 const NOISE = /\b\d+(?:[.,]\d+)?\b|\b(?:f\.?c\.?|tabs?|caps?|susp|syr|pd|for|oral|iv|im|amp|vials?|mg|gm|g|ml|mcg|iu|sachets?|sach|supp|cream|oint|gel|lotion|drops?|inhaler|spray|n\/a|pack|box|strip|blister)\b\.?/gi;
 
@@ -24,17 +28,26 @@ export const normAr = (s) => String(s || '')
   .replace(/\s+/g, ' ')
   .trim();
 
-function load() {
+async function load() {
   if (RECS) return RECS;
-  RECS = [];
-  for (const line of RAW.split('\n')) {
-    if (!line) continue;
-    const [en, ar, ing, man, strength, form, price] = line.split('\t');
-    const key = normKey(en);
-    if (!key) continue;
-    RECS.push({ en, ar, ing, man, strength, form, price: Number(price) || 0, key, arKey: normAr(ar) });
+  if (!loading) {
+    loading = (async () => {
+      const res = await fetch(`${origin()}/eg-drugs.txt`, { signal: AbortSignal.timeout(15000) });
+      if (!res.ok) throw new Error(`drugs ${res.status}`);
+      const text = await res.text();
+      const recs = [];
+      for (const line of text.split('\n')) {
+        if (!line) continue;
+        const [en, ar, ing, man, strength, form, price] = line.split('\t');
+        const key = normKey(en);
+        if (!key) continue;
+        recs.push({ en, ar, ing, man, strength, form, price: Number(price) || 0, key, arKey: normAr(ar) });
+      }
+      RECS = recs;
+      return RECS;
+    })().catch((e) => { loading = null; throw e; });
   }
-  return RECS;
+  return loading;
 }
 
 const shape = (r) => ({
@@ -43,10 +56,10 @@ const shape = (r) => ({
 });
 
 // ترتيب النتايج: الاسم بالظبط الأول، وبعده اللي بيبدأ بيه، والاسم الأقصر (من غير كلمات زيادة) الأول
-function ranked(q, arq, limit) {
+async function ranked(q, arq, limit) {
   const words = q.split(' ').filter(Boolean).length;
   const scored = [];
-  for (const r of load()) {
+  for (const r of await load()) {
     let score = 0;
     if (q && r.key === q) score = 1000;
     else if (q && r.key.startsWith(q)) score = 600 - Math.min(400, (r.key.length - q.length) * 6);
@@ -61,18 +74,19 @@ function ranked(q, arq, limit) {
 }
 
 // بحث بالاسم الإنجليزي أو العربي
-export function searchEgyptian(term, limit = 6) {
+export async function searchEgyptian(term, limit = 6) {
   const q = normKey(term);
   const arq = normAr(term);
   if (q.length < 3 && arq.length < 3) return [];
-  return ranked(q, arq, limit).map(shape);
+  try { return (await ranked(q, arq, limit)).map(shape); } catch { return []; }
 }
 
 // مطابقة واحدة للتأكد من علبة: بترجع الدواء المصري اللي اسمه أقرب للاسم اللي اتقرا
-export function matchEgyptian(name, strength = '', form = '') {
+export async function matchEgyptian(name, strength = '', form = '') {
   const q = normKey(name);
   if (q.length < 3) return null;
-  const top = ranked(q, normAr(name), 8);
+  let top;
+  try { top = await ranked(q, normAr(name), 8); } catch { return null; }
   if (!top.length) return null;
   // لو العلبة مكتوب عليها تركيز أو شكل، بنقدّم اللي بيتطابق معاهم
   const wantStrength = String(strength || '').toUpperCase().replace(/\s+/g, '');
@@ -88,4 +102,4 @@ export function matchEgyptian(name, strength = '', form = '') {
   return shape(top[0]);
 }
 
-export const drugCount = () => load().length;
+export const drugCount = async () => (await load()).length;
