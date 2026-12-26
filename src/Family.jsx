@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Users, Plus, Trash2, ShieldCheck, AlertTriangle, UserRound } from 'lucide-react';
 import { TEAL, Top, Field } from './ui.jsx';
 import { loadProfiles, saveProfiles, activeId, setActive, countsFor } from './family.js';
+import { pushRemote } from './sync.js';
 
 const RELATIONS = [['me', 'Myself', 'أنا'], ['wife', 'Wife', 'الزوجة'], ['husband', 'Husband', 'الزوج'], ['son', 'Son', 'الابن'], ['daughter', 'Daughter', 'البنت'], ['father', 'Father', 'الأب'], ['mother', 'Mother', 'الأم'], ['other', 'Other', 'حد تاني']];
 const COLORS = ['#0d9488', '#0284c7', '#7c3aed', '#db2777', '#ea580c', '#65a30d'];
@@ -22,6 +23,7 @@ export default function Family({ ownerName, onBack, say }) {
       ? profiles.map((p) => (p.id === editing ? { ...p, ...form, name: form.name.trim() } : p))
       : [...profiles, { id: String(Date.now()), name: form.name.trim(), relation: form.relation, birth: form.birth, color: COLORS[profiles.length % COLORS.length] }];
     saveProfiles(list);
+    pushRemote().catch(() => {}); // لازم تتحفظ في الحساب قبل أي إعادة تحميل
     setProfiles(list);
     setForm({ name: '', relation: 'son', birth: '' });
     setEditing(null);
@@ -34,11 +36,16 @@ export default function Family({ ownerName, onBack, say }) {
     Object.keys(localStorage).filter((k) => k.startsWith(pre)).forEach((k) => localStorage.removeItem(k));
     const list = profiles.filter((p) => p.id !== id);
     saveProfiles(list);
+    pushRemote().catch(() => {});
     setProfiles(list);
     if (active === id) { setActive('me'); window.location.reload(); }
   };
 
-  const use = (id) => { setActive(id); window.location.reload(); };
+  const use = async (id) => {
+    await pushRemote().catch(() => {}); // نتأكد إن قائمة الأفراد على السيرفر قبل التبديل
+    setActive(id);
+    window.location.reload();
+  };
 
   const age = (birth) => {
     if (!birth) return '';
