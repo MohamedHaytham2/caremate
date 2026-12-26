@@ -4,12 +4,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
   Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
-  Thermometer, HeartPulse,
+  Thermometer, HeartPulse, Stethoscope,
 } from 'lucide-react';
 import { TEAL, Field, Top } from './ui.jsx';
 import { getTheme, setTheme } from './theme.js';
 import History, { byDate } from './History.jsx';
 import Assistant from './Assistant.jsx';
+import Symptoms from './Symptoms.jsx';
 import { signUp, logIn, logOut } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
 
@@ -64,6 +65,7 @@ export default function App({ session }) {
   const [pulse, setPulse] = useLocal('pulse', []);
   const [appts, setAppts] = useLocal('appts', []);
   const [contacts, setContacts] = useLocal('contacts', []);
+  const [symptoms, setSymptoms] = useLocal('symptoms', []);
   const [toast, setToast] = useState('');
   const [auth, setAuth] = useState({ name: '', email: '', password: '', confirm: '' });
   const [busyAuth, setBusyAuth] = useState(false);
@@ -186,7 +188,7 @@ export default function App({ session }) {
     if (syncTimer.current) clearTimeout(syncTimer.current);
     syncTimer.current = setTimeout(() => { pushRemote().catch(() => {}); }, 1500);
     return () => clearTimeout(syncTimer.current);
-  }, [meds, bp, sugar, temp, pulse, appts, contacts, profile, rx, chat, session?.state]);
+  }, [meds, bp, sugar, temp, pulse, appts, contacts, symptoms, profile, rx, chat, session?.state]);
 
   useEffect(() => {
     const online = () => { pushRemote().catch(() => {}); };
@@ -208,6 +210,7 @@ export default function App({ session }) {
     sugarReadings: sugar,
     temperatureReadings: temp,
     pulseReadings: pulse,
+    recentSymptoms: [...symptoms].sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`)).slice(0, 10).map(({ date, time, symptom, name, severity, regions, duration, durationUnit, notes }) => ({ date, time, symptom: symptom === 'other' ? name : symptom, severity, regions, duration: duration === '' ? null : `${duration} ${durationUnit}`, notes })),
   };
   const addFromRx = (found) => setMeds((cur) => [...cur, ...found.map((m, i) => ({ id: Date.now() + i, name: m.name.trim(), dosage: m.dosage || '1 Tablet', note: m.instructions || '', freq: 'Daily', time: m.time, done: {} }))]);
 
@@ -308,6 +311,7 @@ export default function App({ session }) {
         </div>
         <div className="md:col-span-2 mx-5 mt-4 grid grid-cols-2 md:grid-cols-3 gap-3">
           <button onClick={() => go('history')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><ClipboardList className="text-teal-600" /> {tr("Medical History")}</button>
+          <button onClick={() => go('symptoms')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Stethoscope className="text-teal-600" /> {tr("Daily Symptoms", "الأعراض اليومية")}</button>
           <button onClick={() => go('appts')} className="rounded-xl bg-white p-4 shadow-sm flex items-center gap-2"><Calendar className="text-teal-600" /> {tr("Appointments")}</button>
           <button onClick={() => go('sos')} className="col-span-2 md:col-span-1 rounded-xl bg-red-600 text-white p-4 shadow-sm font-semibold flex items-center justify-center gap-2"><Phone /> {tr("Emergency")}</button>
         </div>
@@ -463,6 +467,8 @@ export default function App({ session }) {
       </div>
     );
   }
+
+  if (screen === 'symptoms') body = <Symptoms list={symptoms} setList={setSymptoms} onBack={() => go('home')} say={say} />;
 
   if (screen === 'appts') {
     const up = appts.filter((a) => a.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
