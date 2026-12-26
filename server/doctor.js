@@ -75,7 +75,11 @@ async function snapshotFor(inv) {
     if (!scope || !inv.scope.includes(scope)) continue;
     let value;
     try { value = JSON.parse(raw); } catch { continue; }
-    out[name] = within(value, since);
+    const cut = within(value, since);
+    // الجزء الفاضي مايتبعتش للدكتور
+    if (cut === null || cut === '' || (Array.isArray(cut) && cut.length === 0)) continue;
+    if (cut && typeof cut === 'object' && !Array.isArray(cut) && Object.keys(cut).length === 0) continue;
+    out[name] = cut;
   }
   return out;
 }

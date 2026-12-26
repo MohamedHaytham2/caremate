@@ -309,7 +309,13 @@ export default function App({ session }) {
   if (inviteToken) return <DoctorInvite token={inviteToken} />;
 
   // حساب الدكتور بيفتح داشبورد المرضى بدل شاشات المريض
-  if (session?.state === 'in' && user?.role === 'doctor') return <DoctorDesk user={user} onLogout={signOut} />;
+  const doctorSignOut = async () => {
+    try { await logOut(); } catch {}
+    localStorage.removeItem('caremate2:user');
+    localStorage.removeItem('caremate2:owner');
+    window.location.reload();
+  };
+  if (session?.state === 'in' && user?.role === 'doctor') return <DoctorDesk user={user} onLogout={doctorSignOut} />;
 
   let body = null;
 

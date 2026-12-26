@@ -7,6 +7,8 @@ import { TEAL, Top, Field } from './ui.jsx';
 import { inviteInfo, acceptInvite, doctorDesk, doctorPatient, doctorNote, portalError, SHARE_SCOPES } from './portal.js';
 
 const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const num = (n) => (LANG === 'ar' ? String(n).replace(/\d/g, (d) => AR_DIGITS[Number(d)]) : String(n));
 const scopeLabel = (s) => { const row = SHARE_SCOPES.find((x) => x[0] === s); return row ? tr(row[1], row[2]) : s; };
 
 // شاشة الدكتور اللي بيفتح رابط الدعوة لأول مرة
@@ -123,7 +125,7 @@ function Block({ name, value, unit }) {
     <div className="rounded-2xl bg-white p-4 shadow-sm">
       <p className="mb-2 flex items-center gap-2 font-semibold text-slate-800"><FileText className="h-4 w-4 text-teal-600" /> {name}</p>
       <ul className="space-y-1">
-        {rows.map((r, i) => <li key={i} className="flex justify-between gap-3 border-b border-slate-50 py-1 text-sm text-slate-700 last:border-0"><span dir="auto">{r}</span>{unit && <span className="shrink-0 text-xs text-slate-400">{unit}</span>}</li>)}
+        {rows.map((r, i) => <li key={i} className="flex justify-between gap-3 border-b border-slate-50 py-1 text-sm text-slate-700 last:border-0"><span dir="auto">{r}</span>{unit && <span dir="ltr" className="shrink-0 text-xs text-slate-400">{unit}</span>}</li>)}
       </ul>
     </div>
   );
@@ -172,7 +174,7 @@ export default function DoctorDesk({ user, onLogout }) {
                 <div className="rounded-2xl bg-gradient-to-br from-teal-600 to-blue-800 p-4 text-white shadow-sm">
                   <p className="flex items-center gap-2 text-sm opacity-90"><User className="h-4 w-4" /> {tr('Patient', 'المريض')}</p>
                   <p className="text-xl font-bold" dir="auto">{view.patient.name}</p>
-                  <p className="mt-1 flex items-center gap-1 text-xs opacity-90"><Clock className="h-3 w-3" /> {tr('Access until', 'الوصول لحد')} {when(view.patient.expiresAt)} · {tr('last', 'آخر')} {view.patient.days} {tr('days', 'يوم')}</p>
+                  <p className="mt-1 flex items-center gap-1 text-xs opacity-90"><Clock className="h-3 w-3" /> {tr('Access until', 'الوصول لحد')} {when(view.patient.expiresAt)} · {tr('last', 'آخر')} {num(view.patient.days)} {tr('days', 'يوم')}</p>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {view.patient.scope.map((s) => <span key={s} className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] ring-1 ring-white/30">{scopeLabel(s)}</span>)}
                   </div>

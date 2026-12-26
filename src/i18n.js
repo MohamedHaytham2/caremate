@@ -6,6 +6,11 @@ document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
 const AR = {
  "Doctor communication": "التواصل مع الدكتور",
  "Doctor access": "وصول الدكتور",
+ "Doctor name": "اسم الدكتور",
+ "Doctor email": "إيميل الدكتور",
+ "Your name": "اسمك",
+ "Password (8 characters or more)": "الباسورد (٨ حروف أو أكتر)",
+ "Repeat the password": "كرر الباسورد",
  "Activity log": "سجل التغييرات",
  "Admin dashboard": "لوحة الإدارة",
  "Doctor dashboard": "داشبورد الدكتور",
