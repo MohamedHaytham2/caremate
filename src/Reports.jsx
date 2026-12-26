@@ -27,6 +27,8 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
   const [range, setRange] = useState(30);
   const [custom, setCustom] = useState({ from: back(30), to: today() });
   const [preview, setPreview] = useState(false);
+  const [making, setMaking] = useState(false);
+  const sheet = React.useRef(null);
 
   const from = range === 'custom' ? custom.from : back(range - 1);
   const to = range === 'custom' ? custom.to : today();
@@ -124,7 +126,17 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
             )}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <button onClick={() => window.print()} className={`rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Printer className="w-5 h-5" /> {tr('Save as PDF', 'احفظ PDF')}</button>
+            <button onClick={async () => {
+              if (!sheet.current) return;
+              setMaking(true);
+              try {
+                const { makeReportPdf, savePdf } = await import('./pdf.js');
+                const { blob } = await makeReportPdf(sheet.current, { period: `${from} - ${to}`, date: today() });
+                savePdf(blob, `CareMate-Report-${to}.pdf`);
+                say(tr('PDF saved to your downloads.', 'الـ PDF اتحفظ في التنزيلات.'));
+              } catch (e2) { say(tr('Could not make the PDF. Try again.', 'مقدرتش أعمل الـ PDF. جرب تاني.')); }
+              setMaking(false);
+            }} disabled={making} className={`rounded-xl py-3 font-semibold flex items-center justify-center gap-2 disabled:opacity-60 ${TEAL}`}><Printer className="w-5 h-5" /> {making ? tr('Preparing…', 'بيتجهز…') : tr('Save as PDF', 'احفظ PDF')}</button>
             <button onClick={share} className="rounded-xl border border-teal-600 py-3 font-semibold text-teal-700 flex items-center justify-center gap-2"><Share2 className="w-5 h-5" /> {tr('Share', 'شارك')}</button>
           </div>
           {onDoctor && (
@@ -138,7 +150,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
       </div>
 
       <div className={preview ? 'pdf-preview px-2' : 'px-5'}>
-        <div className="report-sheet mt-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div ref={sheet} className="report-sheet mt-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="avoid-break flex items-start justify-between border-b border-slate-200 pb-3">
             <div>
               <p className="text-xl font-bold text-slate-900"><span className="text-blue-900">Care</span><span className="text-teal-600">Mate</span></p>
