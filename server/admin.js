@@ -132,7 +132,8 @@ export async function handleAdmin(req, res) {
     if (action === 'delete-account') {
       const id = String(body.id || '').trim();
       if (!id) return send(res, 400, { error: 'bad_request' });
-      if (id === user.id) return send(res, 400, { error: 'self' });
+      // مسح حسابك انت مسموح بس لو الطلب بيقول self صريح، عشان مايحصلش بالغلط.
+      if (id === user.id && body.self !== true) return send(res, 400, { error: 'self' });
       const target = await get(`cm:user:${id}`);
       if (!target) return send(res, 404, { error: 'not_found' });
       await purgeAccount(id);

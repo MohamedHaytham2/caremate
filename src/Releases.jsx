@@ -4,9 +4,21 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.7';
+export const VERSION = '1.8';
 
 export const RELEASES = [
+  {
+    v: '1.8',
+    date: '2026-12-26',
+    title: ['Phase 3 finished: the owner dashboard, and every screen checked with real data', 'المرحلة الثالثة خلصت: لوحة صاحب التطبيق، وكل شاشة اتجربت ببيانات حقيقية'],
+    items: [
+      ['The owner dashboard: running numbers, accounts and doctor consents, with masked emails and no health record ever opened, switched on once by code or by the owner email on the server', 'لوحة صاحب التطبيق: أرقام التشغيل والحسابات وموافقات الدكاترة، بإيميلات متخفي جزء منها ومن غير ما تفتح أي سجل صحي، وتتفعّل مرة واحدة بكود أو بإيميل صاحب التطبيق على السيرفر'],
+      ['The owner can delete a test account from the dashboard, with its data and its doctor consents, in two taps', 'صاحب التطبيق يقدر يمسح حساب تجربة من اللوحة بضغطتين، مع بياناته وموافقات الدكاترة بتاعته'],
+      ['Family profiles, vaccines, lifestyle and the daily check-in were all re-checked on the live site and save to the account', 'ملفات أفراد العيلة والتطعيمات ونمط الحياة وتسجيل اليوم اتعادوا على الموقع الحي وكلهم بيتحفظوا في الحساب'],
+      ['The daily check-in now saves to the account instead of the phone only, and two quick taps no longer overwrite each other', 'تسجيل اليوم بقى بيتحفظ في الحساب مش على الموبايل بس، ودوستين ورا بعض مابيمسحوش بعض'],
+      ['The drug interaction check can no longer spin forever: it stops at a fixed limit and keeps the built-in rules when the AI service fails', 'فحص تداخل الأدوية مابقاش يلف من غير نهاية: بيقف عند حد ثابت وبيحتفظ بالقواعد المدمجة لو خدمة الذكاء الاصطناعي وقعت'],
+    ],
+  },
   {
     v: '1.7',
     date: '2026-12-26',
