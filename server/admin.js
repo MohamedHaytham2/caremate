@@ -130,6 +130,22 @@ export async function handleAdmin(req, res) {
       return send(res, 200, { admin: true, ...(await stats()) });
     }
 
+    // مؤقت (هيتشال في الكوميت اللي بعده): مسح حسابات الفحص التجريبية من الموقع الحي
+    if (action === 'purge-proof') {
+      const hash = sha(String(body.code || ''));
+      if (hash !== 'e3f06faf0cd94fbc2e2fee4f1c7ed6e83c6045f9cad8a3a1d9e66e786973db9f') return send(res, 403, { error: 'bad_code' });
+      const ids = (await get('cm:users')) || [];
+      const removed = [];
+      const kept = [];
+      for (const id of ids) {
+        const u = await get(`cm:user:${id}`);
+        const email = String((u && u.email) || '').toLowerCase();
+        if (email.startsWith('proof-') && email.endsWith('@caremate-test.com')) { await purgeAccount(id); removed.push(email); }
+        else kept.push(email);
+      }
+      return send(res, 200, { removed, kept });
+    }
+
     if (action === 'delete-account') {
       const id = String(body.id || '').trim();
       if (!id) return send(res, 400, { error: 'bad_request' });
