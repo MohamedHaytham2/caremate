@@ -177,7 +177,9 @@ export async function notifyUser(userId, payload) {
   const { publicKey, privateKey } = await keys();
   webpush.setVapidDetails('mailto:caremate@example.com', publicKey, privateKey);
   try {
-    await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
+    const r = await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
+    // بنسجل نتيجة خدمة الإشعارات عشان تبان في اللوج
+    console.log('push accepted', userId, (r && r.statusCode) || 'ok');
     return true;
   } catch (e) {
     // بنسجل سبب الفشل عشان يبان في اللوج بدل ما يضيع

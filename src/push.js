@@ -8,22 +8,63 @@ const urlB64ToBytes = (base64) => {
 
 export const pushSupported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
 
+// كل خطوة ليها سبب واضح، ومفيش خطوة بتفشل من غير رسالة
+const fail = (code, detail) => Object.assign(new Error(code), { code, detail });
+
+const withTimeout = (p, ms, code) => Promise.race([
+  p,
+  new Promise((_, rej) => setTimeout(() => rej(fail(code)), ms)),
+]);
+
 export async function enableBackgroundPush() {
-  if (!pushSupported()) throw Object.assign(new Error('unsupported'), { code: 'unsupported' });
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw Object.assign(new Error('denied'), { code: 'denied' });
-  const reg = await navigator.serviceWorker.ready;
-  const info = await (await fetch('/api/push', { credentials: 'same-origin' })).json();
-  if (!info.publicKey) throw Object.assign(new Error('server'), { code: 'server' });
+  if (!pushSupported()) throw fail('unsupported');
+  // المتصفح بيقول لأ قبل ما نسأل
+  if (typeof Notification === 'undefined') throw fail('unsupported');
+  if (Notification.permission === 'denied') throw fail('blocked');
+  let perm = Notification.permission;
+  if (perm !== 'granted') {
+    try { perm = await Notification.requestPermission(); } catch { throw fail('denied'); }
+  }
+  if (perm !== 'granted') throw fail('denied');
+
+  // الـ service worker لازم يكون جاهز، ومش بنستنى للأبد
+  let reg;
+  try {
+    if (!navigator.serviceWorker.controller) {
+      try { await navigator.serviceWorker.register('/sw.js'); } catch {}
+    }
+    reg = await withTimeout(navigator.serviceWorker.ready, 15000, 'sw_timeout');
+  } catch (e) { throw fail(e.code || 'sw_timeout'); }
+
+  let info;
+  try {
+    const r = await withTimeout(fetch('/api/push', { credentials: 'same-origin' }), 15000, 'net');
+    info = await r.json();
+  } catch (e) { throw fail(e.code || 'net'); }
+  if (!info || !info.publicKey) throw fail('no_key');
+
   let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToBytes(info.publicKey) });
-  const res = await fetch('/api/push', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ subscription: sub.toJSON() }),
-  });
-  if (!res.ok) throw Object.assign(new Error('server'), { code: 'server' });
+  if (!sub) {
+    try {
+      sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToBytes(info.publicKey) }), 25000, 'subscribe_timeout');
+    } catch (e) {
+      throw fail(e.code || (e && e.name === 'NotAllowedError' ? 'denied' : 'subscribe_failed'), String((e && e.message) || ''));
+    }
+  }
+  let res;
+  try {
+    res = await withTimeout(fetch('/api/push', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ subscription: sub.toJSON() }),
+    }), 20000, 'net');
+  } catch (e) { throw fail(e.code || 'net'); }
+  if (!res.ok) {
+    let why = '';
+    try { why = (await res.json()).error || ''; } catch {}
+    throw fail('server_rejected', `${res.status} ${why}`.trim());
+  }
   return true;
 }
 

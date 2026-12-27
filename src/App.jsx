@@ -223,6 +223,8 @@ export default function App({ session }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [unread, setUnread] = useState(0);
   const [banner, setBanner] = useState(null);
+  const [pushErr, setPushErr] = useState('');
+
   const unreadRef = useRef(0);
   const [bgPush, setBgPush] = useState('off');
   const [srvSub, setSrvSub] = useState(null);
@@ -1231,13 +1233,36 @@ export default function App({ session }) {
                     {!pushSupported() ? <p className="text-sm text-slate-600">{tr('This browser does not support background push.', 'المتصفح ده مش بيدعم الإشعارات في الخلفية.')}</p> : (
                       <button onClick={async () => {
                         try {
+                          setPushErr('');
                           if (bgPush === 'on') { await disableBackgroundPush(); setBgPush('off'); say(tr('Background reminders off.', 'تنبيهات الخلفية اتقفلت.')); }
-                          else { await enableBackgroundPush(); setBgPush('on'); say(tr('Background reminders on.', 'تنبيهات الخلفية اتشغلت.')); }
-                        } catch (e) { say(e.code === 'denied' ? tr('Allow notifications from the browser first.', 'اسمح بالإشعارات من المتصفح الأول.') : tr('Could not turn it on.', 'مقدرتش أشغّلها.')); }
+                          else {
+                            await enableBackgroundPush();
+                            setBgPush('on');
+                            setPushErr('');
+                            // بنقرا حالة السيرفر بعد التسجيل على طول، وإلا السطر بيفضل يقول مش مسجل
+                            try { setSrvSub(await serverSubscribed()); } catch { setSrvSub(true); }
+                            say(tr('Background reminders on.', 'تنبيهات الخلفية اتشغلت.'));
+                          }
+                        } catch (e) {
+                          const map = {
+                            unsupported: tr('This browser cannot receive background notifications. On iPhone add CareMate to the Home Screen first.', 'المتصفح ده مش بيقدر يستقبل إشعارات في الخلفية. على الآيفون ضيف CareMate للشاشة الرئيسية الأول.'),
+                            blocked: tr('Notifications are blocked for this site. Open the padlock next to the address, allow notifications, then tap again.', 'الإشعارات مرفوضة للموقع. افتح أيقونة القفل جنب العنوان، اسمح بالإشعارات، وبعدين دوس تاني.'),
+                            denied: tr('You did not allow notifications. Tap again and choose Allow.', 'ماسمحتش بالإشعارات. دوس تاني واختار «السماح».'),
+                            sw_timeout: tr('The app background service did not start. Close the app and open it again, then tap.', 'خدمة الخلفية ماشتغلتش. اقفل التطبيق وافتحه تاني وبعدين دوس.'),
+                            no_key: tr('The server has no notification key right now. Tell me and I will fix it.', 'السيرفر مش عنده مفتاح إشعارات دلوقتي. قوللي وأنا أظبطه.'),
+                            subscribe_failed: tr('The browser refused to create the notification subscription.', 'المتصفح رفض يعمل اشتراك الإشعارات.'),
+                            subscribe_timeout: tr('The browser took too long to create the subscription. Try again.', 'المتصفح اتأخر في عمل الاشتراك. جرب تاني.'),
+                            net: tr('Could not reach the server. Check the connection and tap again.', 'مش قادر أوصل للسيرفر. راجع الإنترنت ودوس تاني.'),
+                            server_rejected: tr('The server refused the registration.', 'السيرفر رفض التسجيل.'),
+                          };
+                          const msg = `${map[e.code] || tr('Could not turn it on.', 'مقدرتش أشغّلها.')}${e.detail ? ` (${e.detail})` : ''}`;
+                          setPushErr(msg); say(msg);
+                        }
                       }} className={`w-full rounded-xl py-3 text-sm font-semibold ${bgPush === 'on' ? 'bg-teal-600 text-white' : 'bg-teal-50 text-teal-800 ring-1 ring-teal-600'}`}>
                         {bgPush === 'on' ? tr('On - tap to turn off', 'شغالة - دوس عشان تقفلها') : tr('Turn on background reminders', 'شغّل تنبيهات الخلفية')}
                       </button>
                     )}
+                    {pushErr && <p className="rounded-lg bg-red-50 p-2 text-xs font-semibold text-red-700" dir="auto">{pushErr}</p>}
                     {pushSupported() && bgPush === 'on' && srvSub !== null && (
                       <p className={`text-xs ${srvSub ? 'text-teal-700' : 'text-amber-800'}`}>
                         {srvSub
