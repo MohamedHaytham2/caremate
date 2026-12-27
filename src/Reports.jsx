@@ -1,7 +1,7 @@
 // تقرير طبي واحد بيجمع كل حاجة من حساب المريض: التاريخ المرضي، الأدوية،
 // العلامات الحيوية، الأعراض، المواعيد، الالتزام بالأدوية، والروشتات.
 // بيتحول PDF من متصفح الموبايل نفسه (طباعة → حفظ PDF)، فالعربي بيطلع سليم.
-import { tr, fmtDate } from './i18n.js';
+import { tr, fmtDate, roundNum } from './i18n.js';
 import React, { useState } from 'react';
 import { FileText, Printer, Share2, Eye, Send } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
@@ -73,7 +73,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
       `${tr('CareMate health report', 'تقرير CareMate الصحي')} — ${user?.name || ''}`,
       `${tr('Period', 'الفترة')}: ${rangeLabel}`,
       `${tr('Current medications', 'الأدوية الحالية')}: ${meds.length ? meds.map((m) => m.name).join(', ') : '—'}`,
-      `${tr('Latest readings', 'آخر القياسات')}: ${vitalSections.map((v) => `${tr(v.en, v.ar)} ${v.latest ?? '—'}`).join(' · ')}`,
+      `${tr('Latest readings', 'آخر القياسات')}: ${vitalSections.map((v) => `${tr(v.en, v.ar)} ${v.latest != null ? roundNum(v.latest) : '—'}`).join(' · ')}`,
       `${tr('Symptoms logged', 'الأعراض المسجلة')}: ${medsInRange.length}`,
       `${tr('Medication adherence', 'الالتزام بالأدوية')}: ${adherence === null ? '—' : adherence + '%'}`,
     ];
@@ -191,7 +191,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
                 {vitalSections.map((v) => (
                   <tr key={v.en} className="border-b border-slate-100">
                     <td className="py-1">{tr(v.en, v.ar)}</td>
-                    <td>{v.latest ?? '—'} <span className="text-xs text-slate-500">{v.latest != null ? v.unit : ''}</span></td>
+                    <td>{v.latest != null ? roundNum(v.latest) : '—'} <span className="text-xs text-slate-500">{v.latest != null ? v.unit : ''}</span></td>
                     <td>{v.undated ? tr('earlier, no date', 'قديمة، من غير تاريخ') : v.count}</td>
                   </tr>
                 ))}

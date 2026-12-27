@@ -231,6 +231,14 @@ const AR = {
 // tr('Save') من القاموس، أو tr('English', 'عربي') مباشرة
 export const tr = (en, ar) => (LANG === 'ar' ? ar ?? AR[en] ?? en : en);
 
+// رقم مقروء: تقريب لخانة عشرية واحدة من غير أصفار زيادة (81.80000000000001 -> 81.8)
+export const roundNum = (v, digits = 1) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '';
+  const f = 10 ** digits;
+  return String(Math.round(n * f) / f);
+};
+
 // جمع عربي بسيط: ١ مفرد، ٢ مثنى، ٣-١٠ جمع، وأكتر من كده مفرد
 export const arCount = (n, [one, two, few]) => (Number(n) === 1 ? one : Number(n) === 2 ? two : Number(n) >= 3 && Number(n) <= 10 ? few : one);
 

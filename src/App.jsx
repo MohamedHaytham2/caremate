@@ -1,4 +1,4 @@
-import { tr, LANG, switchLang, fmtDate } from './i18n.js';
+import { tr, LANG, switchLang, fmtDate, roundNum } from './i18n.js';
 import { Mail as MailIcon, Linkedin as LinkedinIcon, Facebook as FacebookIcon, Instagram as InstagramIcon } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -364,7 +364,7 @@ export default function App({ session }) {
       const out = [...(arr || [])];
       for (const it of items || []) {
         if (out.some((x) => String(x.at || x.date || '').slice(0, 10) === it.date && String(x.v) === String(it.value))) continue;
-        out.push({ v: it.value, at: `${it.date} 00:00`, date: it.date, imported: true });
+        out.push({ v: roundNum(it.value, 2), at: `${it.date} 00:00`, date: it.date, imported: true });
         added += 1;
       }
       return out.slice(-400);
@@ -378,7 +378,7 @@ export default function App({ session }) {
     if (grouped.weight || grouped.steps) {
       setLife((cur) => {
         const next = { ...(cur || {}) };
-        for (const it of grouped.weight || []) { next[it.date] = { ...(next[it.date] || {}), weight: it.value }; added += 1; }
+        for (const it of grouped.weight || []) { next[it.date] = { ...(next[it.date] || {}), weight: roundNum(it.value, 1) }; added += 1; }
         for (const it of grouped.steps || []) { next[it.date] = { ...(next[it.date] || {}), steps: it.value }; added += 1; }
         return next;
       });
@@ -498,11 +498,11 @@ export default function App({ session }) {
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-rose-50 p-3"><p className="text-xl font-bold text-rose-500">{doneCount}/{meds.length}</p><p className="text-xs text-slate-500">{tr("Taken")}</p></div>
             <div className="rounded-xl bg-amber-50 p-3"><p className="text-xl font-bold text-amber-600">{rawLatest(bp) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Pressure")}</p></div>
-            <div className="rounded-xl bg-sky-50 p-3"><p className="text-xl font-bold text-sky-600">{vals(sugar).at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Sugar")}</p></div>
+            <div className="rounded-xl bg-sky-50 p-3"><p className="text-xl font-bold text-sky-600">{vals(sugar).length ? roundNum(vals(sugar).at(-1)) : '—'}</p><p className="text-xs text-slate-500">{tr("Blood Sugar")}</p></div>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-xl bg-orange-50 p-3"><p dir="ltr" className="text-xl font-bold text-orange-600">{vals(temp).at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> °C</span></p><p className="text-xs text-slate-500">{tr("Temperature")}</p></div>
-            <div className="rounded-xl bg-violet-50 p-3"><p dir="ltr" className="text-xl font-bold text-violet-600">{vals(pulse).at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> bpm</span></p><p className="text-xs text-slate-500">{tr("Pulse (HR)")}</p></div>
+            <div className="rounded-xl bg-orange-50 p-3"><p dir="ltr" className="text-xl font-bold text-orange-600">{vals(temp).length ? roundNum(vals(temp).at(-1)) : '—'}<span className="text-xs font-normal text-slate-500"> °C</span></p><p className="text-xs text-slate-500">{tr("Temperature")}</p></div>
+            <div className="rounded-xl bg-violet-50 p-3"><p dir="ltr" className="text-xl font-bold text-violet-600">{vals(pulse).length ? roundNum(vals(pulse).at(-1)) : '—'}<span className="text-xs font-normal text-slate-500"> bpm</span></p><p className="text-xs text-slate-500">{tr("Pulse (HR)")}</p></div>
           </div>
         </div>
         {(() => {
@@ -744,9 +744,9 @@ export default function App({ session }) {
         <div className="px-5 space-y-3">
           <button onClick={() => go('report')} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Doctor report (PDF)', 'تقرير للدكتور (PDF)')}</button>
           <Card title="Systolic BP" icon={Activity} val={vals(bp).at(-1) ?? '—'} unit="mmHg" data={vals(bp)} color="#0d9488" goal={Number(profile.bpGoal)} />
-          <Card title="Blood Sugar" icon={Droplet} val={vals(sugar).at(-1) ?? '—'} unit="mg/dL" data={vals(sugar)} color="#0284c7" goal={Number(profile.sugarGoal)} />
-          <Card title="Temperature" icon={Thermometer} val={vals(temp).at(-1) ?? '—'} unit="°C" data={vals(temp)} color="#ea580c" pad={0.5} note={vals(temp).at(-1) >= 38 ? '38 °C or more is a fever. Check with your doctor. If you feel unwell, call 123.' : ''} />
-          <Card title="Pulse (HR)" icon={HeartPulse} val={vals(pulse).at(-1) ?? '—'} unit="bpm" data={vals(pulse)} color="#7c3aed" pad={10} />
+          <Card title="Blood Sugar" icon={Droplet} val={vals(sugar).length ? roundNum(vals(sugar).at(-1)) : '—'} unit="mg/dL" data={vals(sugar)} color="#0284c7" goal={Number(profile.sugarGoal)} />
+          <Card title="Temperature" icon={Thermometer} val={vals(temp).length ? roundNum(vals(temp).at(-1)) : '—'} unit="°C" data={vals(temp)} color="#ea580c" pad={0.5} note={vals(temp).at(-1) >= 38 ? '38 °C or more is a fever. Check with your doctor. If you feel unwell, call 123.' : ''} />
+          <Card title="Pulse (HR)" icon={HeartPulse} val={vals(pulse).length ? roundNum(vals(pulse).at(-1)) : '—'} unit="bpm" data={vals(pulse)} color="#7c3aed" pad={10} />
           <Card title="Oxygen (SpO2)" icon={Droplet} val={vals(oxygen).at(-1) ?? '—'} unit="%" data={vals(oxygen)} color="#0ea5e9" pad={2} note={vals(oxygen).at(-1) && vals(oxygen).at(-1) < 94 ? tr('Below 94% is low. Call your doctor, and 123 if you are short of breath.', 'أقل من ٩٤٪ قليل. كلم الدكتور، واتصل بـ ١٢٣ لو عندك ضيق تنفس.') : ''} />
           <Card title="Breathing rate" icon={Activity} val={vals(resp).at(-1) ?? '—'} unit="/min" data={vals(resp)} color="#0891b2" pad={3} note={vals(resp).at(-1) >= 25 ? tr('25 or more a minute at rest is high. Call your doctor.', '٢٥ أو أكتر في الدقيقة وإنت مرتاح رقم عالي. كلم الدكتور.') : ''} />
           <form onSubmit={add} className="rounded-2xl bg-white p-4 shadow-sm space-y-3">

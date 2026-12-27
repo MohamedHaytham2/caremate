@@ -1,6 +1,6 @@
 // متابعة نمط الحياة: المياه، النوم، الوزن، النشاط والخطوات، التغذية، العادات الصحية، والأهداف.
 // كل يوم بيتسجل لوحده في الحساب، والنوم بيتحفظ في نفس تسجيل اليوم بتاع الرحلة (مصدر واحد للبيانات).
-import { tr, LANG } from './i18n.js';
+import { tr, LANG, roundNum } from './i18n.js';
 import React, { useMemo, useState } from 'react';
 import { Droplet, BedDouble, Scale, Footprints, Salad, Check, Target, TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import { TEAL, Top, Field, Area } from './ui.jsx';
@@ -73,7 +73,7 @@ export default function Lifestyle({ life = {}, setLife, goals = {}, setGoals, ch
             <p className="flex items-center gap-2 font-semibold text-slate-800"><BedDouble className="w-4 h-4 text-indigo-500" /> {tr('Sleep', 'النوم')}</p>
             <p className="mt-1 text-xs text-slate-500">{tr('Saved with the daily check-in, so it shows in your journey too.', 'بيتحفظ مع تسجيل اليوم، فبيظهر في رحلتك كمان.')}</p>
             <div className="mt-2 flex items-center gap-2">
-              <input type="number" step="0.5" min="0" max="24" value={check.sleep || ''} onChange={(e) => setCheckins({ ...checkins, [day]: { ...check, sleep: e.target.value } })} className="w-24 rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-teal-500" />
+              <input type="number" step="0.5" min="0" max="24" dir="ltr" value={check.sleep || ''} onChange={(e) => setCheckins({ ...checkins, [day]: { ...check, sleep: e.target.value } })} className="w-24 rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-teal-500" />
               <span className="text-sm text-slate-500">{tr('hours', 'ساعة')}</span>
               {num(check.sleep) >= g.sleep && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700">{tr('Goal met', 'الهدف اتحقق')}</span>}
             </div>
@@ -82,11 +82,11 @@ export default function Lifestyle({ life = {}, setLife, goals = {}, setGoals, ch
           <div>
             <p className="flex items-center gap-2 font-semibold text-slate-800"><Scale className="w-4 h-4 text-teal-600" /> {tr('Weight', 'الوزن')}</p>
             <div className="mt-2 flex items-center gap-2">
-              <input type="number" step="0.1" inputMode="decimal" value={d.weight ?? ''} onChange={(e) => set({ weight: e.target.value })} className="w-24 rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-teal-500" />
-              <span className="text-sm text-slate-500">kg</span>
+              <input type="number" step="0.1" inputMode="decimal" dir="ltr" value={d.weight === '' || d.weight == null ? '' : roundNum(d.weight)} onChange={(e) => set({ weight: e.target.value })} className="w-28 rounded-xl border border-slate-200 px-3 py-2 text-start outline-none focus:border-teal-500" />
+              <span className="text-sm text-slate-500" dir="ltr">kg</span>
               {diff !== null && (
                 <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${diff === 0 ? 'bg-slate-100 text-slate-600' : diff < 0 ? 'bg-teal-50 text-teal-700' : 'bg-amber-50 text-amber-800'}`}>
-                  {diff === 0 ? <Minus className="w-3 h-3" /> : diff < 0 ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />} {diff > 0 ? '+' : ''}{diff} kg {tr('since last', 'من آخر مرة')}
+                  {diff === 0 ? <Minus className="w-3 h-3" /> : diff < 0 ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />} {diff > 0 ? '+' : ''}{roundNum(diff)} kg {tr('since last', 'من آخر مرة')}
                 </span>
               )}
             </div>

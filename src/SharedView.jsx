@@ -1,5 +1,5 @@
 // الصفحة اللي الدكتور بيفتحها من الرابط: قراءة بس، من غير حساب، وبها فورم يكتب فيه تعليماته.
-import { tr, LANG } from './i18n.js';
+import { tr, LANG, roundNum } from './i18n.js';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Send, ShieldCheck, Check, Clock } from 'lucide-react';
 import { TEAL } from './ui.jsx';
@@ -92,7 +92,7 @@ export default function SharedView({ token }) {
               {line(tr('Blood type', 'فصيلة الدم'), p.blood)}
               {line(tr('Chronic conditions', 'الأمراض المزمنة'), p.conditions)}
               {line(tr('Allergies', 'الحساسية'), p.allergies)}
-              {line(tr('Weight / height', 'الوزن / الطول'), [p.weight && `${p.weight} kg`, p.height && `${p.height} cm`].filter(Boolean).join(' / '))}
+              {line(tr('Weight / height', 'الوزن / الطول'), [p.weight && `${roundNum(p.weight)} kg`, p.height && `${roundNum(p.height)} cm`].filter(Boolean).join(' / '))}
             </Box>
 
             {(vitals.bp?.length || vitals.sugar?.length || vitals.temp?.length || vitals.pulse?.length) ? <Box title={tr('Latest readings', 'آخر القراءات')}>
