@@ -1,6 +1,6 @@
 // دكتور بيدخل من دعوة مريض: بيعمل حسابه من الرابط، وبعدها بيشوف الدكاتب بتاعته
 // اللي فيها المرضى اللي وافقوا يشاركوه، واللي المريض سمح بيه بس.
-import { tr, LANG } from './i18n.js';
+import { tr, LANG, fmtDate } from './i18n.js';
 import React, { useEffect, useState } from 'react';
 import { Stethoscope, LogOut, ChevronLeft, ChevronRight, Clock, ShieldCheck, Send, User, FileText, RefreshCw, AlertTriangle } from 'lucide-react';
 import { TEAL, Top, Field } from './ui.jsx';
@@ -104,7 +104,7 @@ function rowText(item) {
   if (item === null || item === undefined) return '';
   if (typeof item !== 'object') return String(item);
   // readings saved before this change carry only a full timestamp (at), no date
-  const head = [item.date || (item.at ? String(item.at).slice(0, 10) : ''), item.time].filter(Boolean).join(' ');
+  const head = [fmtDate(item.date || (item.at ? String(item.at).slice(0, 10) : '')), item.time].filter(Boolean).join(' ');
   const rest = ORDER.filter((k) => !['date', 'time'].includes(k))
     .map((k) => item[k])
     .filter((v) => v !== undefined && v !== null && v !== '' && typeof v !== 'object')

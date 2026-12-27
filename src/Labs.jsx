@@ -1,6 +1,6 @@
 // التحاليل والأشعة: تسجيل نتيجة تحليل بقيمتها ووحدتها والمعدل المرجعي للمعمل،
 // مع صورة أو PDF للنتيجة، ومقارنة القديم بالجديد، ورسم بياني لتطور القيمة.
-import { tr, LANG } from './i18n.js';
+import { tr, LANG, fmtDate } from './i18n.js';
 import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, FileText, FlaskConical, ScanLine, Upload, X, TrendingUp, AlertTriangle } from 'lucide-react';
 import { TEAL, Field, Area, Top } from './ui.jsx';
@@ -285,7 +285,7 @@ export default function Labs({ list = [], setList, onBack, say }) {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-800" dir="auto">{g.name}</p>
-                  <p className="text-xs text-slate-500">{g.latest.date}{g.latest.place ? ` · ${g.latest.place}` : ''}</p>
+                  <p className="text-xs text-slate-500">{fmtDate(g.latest.date)}{g.latest.place ? ` · ${g.latest.place}` : ''}</p>
                 </div>
                 <button onClick={() => del(g.latest.id)} aria-label={tr('Delete', 'امسح')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
               </div>
@@ -298,7 +298,7 @@ export default function Labs({ list = [], setList, onBack, say }) {
               )}
               {diff !== null && (
                 <p className="mt-1 text-xs text-slate-600">
-                  {tr('Compared with', 'مقارنة بـ')} {g.previous.date}: {g.previous.value} → {g.latest.value} ({diff > 0 ? '+' : ''}{Number(diff.toFixed(2))})
+                  {tr('Compared with', 'مقارنة بـ')} {fmtDate(g.previous.date)}: {g.previous.value} → {g.latest.value} ({diff > 0 ? '+' : ''}{Number(diff.toFixed(2))})
                 </p>
               )}
               <Spark points={g.items.filter((i) => Number.isFinite(Number(i.value))).map((i) => ({ v: Number(i.value) }))} />
@@ -312,7 +312,7 @@ export default function Labs({ list = [], setList, onBack, say }) {
                       const fi = flag(it);
                       return (
                         <li key={it.id} className="flex items-center justify-between border-b border-slate-100 py-1 text-sm">
-                          <span className="text-slate-600">{it.date}</span>
+                          <span className="text-slate-600">{fmtDate(it.date)}</span>
                           <span className="font-semibold" style={{ color: fi ? FLAG[fi][2] : '#334155' }}>{it.value} {it.unit}</span>
                           <button onClick={() => del(it.id)} aria-label={tr('Delete', 'امسح')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
                         </li>
@@ -334,7 +334,7 @@ export default function Labs({ list = [], setList, onBack, say }) {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-semibold text-slate-800 flex items-center gap-2"><ScanLine className="w-4 h-4 text-teal-600" /> <span dir="auto">{e.name}</span></p>
-                <p className="text-xs text-slate-500">{e.date}{e.place ? ` · ${e.place}` : ''}</p>
+                <p className="text-xs text-slate-500">{fmtDate(e.date)}{e.place ? ` · ${e.place}` : ''}</p>
               </div>
               <button onClick={() => del(e.id)} aria-label={tr('Delete', 'امسح')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
             </div>

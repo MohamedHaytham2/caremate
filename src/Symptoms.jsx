@@ -1,6 +1,6 @@
 // متابعة الأعراض اليومية: تسجيل العرض، مكانه على رسم الجسم، شدته، وقته ومدته،
 // مع ملاحظات وصورة وتسجيل صوتي، ومتابعة تطور الأعراض بمرور الوقت.
-import { tr } from './i18n.js';
+import { tr, fmtDate } from './i18n.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, Mic, Square, Camera, X, Activity } from 'lucide-react';
 import { TEAL, Field, Area, Top } from './ui.jsx';
@@ -312,7 +312,7 @@ export default function Symptoms({ list, setList, onBack, say }) {
                 <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: color }}>{e.severity}</span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-slate-800">{e.symptom === 'other' ? e.name : label(e.symptom)}</p>
-                  <p className="text-xs text-slate-500">{e.date} · {e.time}{e.duration !== '' && e.duration != null ? ` · ${e.duration} ${tr(e.durationUnit, { minutes: 'دقايق', hours: 'ساعات', days: 'أيام' }[e.durationUnit])}` : ''}</p>
+                  <p className="text-xs text-slate-500">{fmtDate(e.date)} · {e.time}{e.duration !== '' && e.duration != null ? ` · ${e.duration} ${tr(e.durationUnit, { minutes: 'دقايق', hours: 'ساعات', days: 'أيام' }[e.durationUnit])}` : ''}</p>
                   {e.regions?.length > 0 && <p className="mt-1 text-xs text-slate-600">{e.regions.map((r) => tr(...REGION_LABEL[r])).join(' · ')}</p>}
                   {e.notes && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700" dir="auto">{e.notes}</p>}
                   {e.photo && <img src={e.photo} alt={tr('Photo', 'صورة')} className="mt-2 h-24 w-24 rounded-xl object-cover" />}

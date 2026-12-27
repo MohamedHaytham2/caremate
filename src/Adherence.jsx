@@ -51,7 +51,7 @@ export default function Adherence({ meds = [], onBack, onLog }) {
             </div>
           </div>
           <div className="mt-3"><Bar pct={stats.pct} /></div>
-          <p className="mt-2 text-xs text-slate-500">{tr('Out of', 'من')} {stats.due} {tr('scheduled doses', 'جرعة مطلوبة')} · {from} → {to}</p>
+          <p className="mt-2 text-xs text-slate-500">{tr('Out of', 'من')} {stats.due} {LANG === 'ar' ? arCount(stats.due, ['جرعة مطلوبة', 'جرعتين مطلوبة', 'جرعات مطلوبة']) : tr('scheduled doses')} · {from} → {to}</p>
         </div>
 
         {stats.per.filter((p) => p.missed + p.skipped >= 2).length > 0 && (

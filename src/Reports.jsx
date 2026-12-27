@@ -213,7 +213,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
                 {[...medsInRange].sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`)).map((s) => (
                   <li key={s.id} className="border-b border-slate-100 pb-1">
                     <span className="font-semibold">{s.symptom === 'other' ? s.name : tr(...(SYMPTOM[s.symptom] || ['Symptom', 'عرض']))}</span>
-                    {' · '}{s.date}{s.time ? ` ${s.time}` : ''}{' · '}{tr('severity', 'الشدة')} {s.severity}/10
+                    {' · '}{fmtDate(s.date)}{s.time ? ` ${s.time}` : ''}{' · '}{tr('severity', 'الشدة')} {s.severity}/10
                     {s.regions?.length > 0 && <span className="text-slate-600"> · {s.regions.map((r) => tr(...(REGION[r] || [r, r]))).join(', ')}</span>}
                     {s.duration !== '' && s.duration != null && <span className="text-slate-600"> · {s.duration} {tr(s.durationUnit, { minutes: 'دقايق', hours: 'ساعات', days: 'أيام' }[s.durationUnit])}</span>}
                     {s.notes && <span className="block text-xs text-slate-600" dir="auto">{s.notes}</span>}
@@ -239,7 +239,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
                         <td className="py-1" dir="auto">{l.name}</td>
                         <td className={out ? 'font-bold text-red-700' : ''}>{l.value} {l.unit}{out ? tr(' (out of range)', ' (خارج المعدل)') : ''}</td>
                         <td>{lo === null ? '—' : lo} – {hi === null ? '—' : hi}</td>
-                        <td>{l.date}</td>
+                        <td>{fmtDate(l.date)}</td>
                       </tr>
                     );
                   })}
@@ -247,7 +247,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
               </table>
             )}
             {scansInRange.length > 0 && (
-              <p className="mt-2 text-sm text-slate-800"><span className="font-semibold">{tr('Imaging', 'الأشعة')}: </span>{scansInRange.map((s) => `${s.name} (${s.date})`).join(' · ')}</p>
+              <p className="mt-2 text-sm text-slate-800"><span className="font-semibold">{tr('Imaging', 'الأشعة')}: </span>{scansInRange.map((s) => `${s.name} (${fmtDate(s.date)})`).join(' · ')}</p>
             )}
           </div>
 
@@ -257,8 +257,8 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
               <>
                 <p className="text-sm text-slate-800">{tr('Done today', 'اتعمل النهارده')}: <span className="font-bold">{planS.todayDone}/{planS.todayItems.length}</span> · {tr('Last 7 days', 'آخر ٧ أيام')}: <span className="font-bold">{planS.weekPct === null ? '—' : `${planS.weekPct}%`}</span></p>
                 {planS.todayItems.length > 0 && <p className="mt-1 text-sm text-slate-800"><span className="font-semibold">{tr('Due today', 'مستحق النهارده')}: </span>{planS.todayItems.map((i) => `${i.title}${planDone(i) ? ` (${tr('done', 'اتعملت')})` : ''}`).join(' · ')}</p>}
-                {planS.overdue.length > 0 && <p className="mt-1 text-sm text-red-700"><span className="font-semibold">{tr('Overdue', 'فات ميعادها')}: </span>{planS.overdue.map((i) => `${i.title} (${i.due})`).join(' · ')}</p>}
-                {planS.upcoming.length > 0 && <p className="mt-1 text-sm text-slate-800"><span className="font-semibold">{tr('Coming up', 'جاي')}: </span>{planS.upcoming.slice(0, 6).map((i) => `${i.due} ${i.title}`).join(' · ')}</p>}
+                {planS.overdue.length > 0 && <p className="mt-1 text-sm text-red-700"><span className="font-semibold">{tr('Overdue', 'فات ميعادها')}: </span>{planS.overdue.map((i) => `${i.title} (${fmtDate(i.due)})`).join(' · ')}</p>}
+                {planS.upcoming.length > 0 && <p className="mt-1 text-sm text-slate-800"><span className="font-semibold">{tr('Coming up', 'جاي')}: </span>{planS.upcoming.slice(0, 6).map((i) => `${fmtDate(i.due)} ${i.title}`).join(' · ')}</p>}
               </>
             )}
           </div>
@@ -266,7 +266,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
           <div className="avoid-break">
             <H>{tr('Doctor appointments', 'مواعيد الطبيب')}</H>
             {apptsInRange.length === 0 ? <p className="text-sm text-slate-500">{tr('No appointments in this period.', 'مفيش مواعيد في الفترة دي.')}</p> : apptsInRange.map((a) => (
-              <p key={a.id} className="mb-1 text-sm text-slate-800"><span className="font-semibold" dir="auto">{a.doctor}</span>{a.spec ? ` · ${a.spec}` : ''} · {a.date} {fmtTime(a.time)}{a.place ? ` · ${a.place}` : ''}</p>
+              <p key={a.id} className="mb-1 text-sm text-slate-800"><span className="font-semibold" dir="auto">{a.doctor}</span>{a.spec ? ` · ${a.spec}` : ''} · {fmtDate(a.date)} {fmtTime(a.time)}{a.place ? ` · ${a.place}` : ''}</p>
             ))}
           </div>
 
@@ -274,7 +274,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
             <div className="avoid-break">
               <H>{tr('Prescriptions', 'الروشتات')}</H>
               {rxInRange.map((r) => (
-                <p key={r.id} className="mb-1 text-sm text-slate-800">{r.date}{r.doctor ? ` · ${r.doctor}` : ''}{r.diagnosis ? ` · ${r.diagnosis}` : ''}{r.found?.length ? ` · ${r.found.map((m) => m.name).join(', ')}` : ''}</p>
+                <p key={r.id} className="mb-1 text-sm text-slate-800">{fmtDate(r.date)}{r.doctor ? ` · ${r.doctor}` : ''}{r.diagnosis ? ` · ${r.diagnosis}` : ''}{r.found?.length ? ` · ${r.found.map((m) => m.name).join(', ')}` : ''}</p>
               ))}
             </div>
           )}

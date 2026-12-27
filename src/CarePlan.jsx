@@ -1,6 +1,6 @@
 // خطة الرعاية الشخصية: مهام متابعة (قياس ضغط، قياس سكر، تحليل، دوا، زيارة، هدف صحي)
 // لكل واحدة تاريخ استحقاق وتكرار، وتتعلّم "اتعملت" أو "فاضلة"، وبتظهر في نظرة اليوم.
-import { tr } from './i18n.js';
+import { tr, fmtDate } from './i18n.js';
 import React, { useState } from 'react';
 import { Plus, Check, Trash2, Activity, Droplet, FlaskConical, Pill, CalendarCheck, Target } from 'lucide-react';
 import { TEAL, Field, Area, Top } from './ui.jsx';
@@ -140,7 +140,7 @@ export default function CarePlan({ items = [], setItems, onBack, say }) {
           <p className="flex items-center gap-1 text-xs" style={{ color }}>
             <Icon className="w-3 h-3" /> {tr(...kindOf(item.kind).slice(1, 3))}
             {item.repeat !== 'once' && <span className="text-slate-500">· {tr(...(REPEATS.find((r) => r[0] === item.repeat)?.slice(1) || ['', '']))}</span>}
-            {item.repeat === 'once' && <span className="text-slate-500">· {item.due}</span>}
+            {item.repeat === 'once' && <span className="text-slate-500">· {fmtDate(item.due)}</span>}
           </p>
           {item.notes && <p className="mt-0.5 text-xs text-slate-600" dir="auto">{item.notes}</p>}
         </div>

@@ -1,6 +1,6 @@
 // الرحلة اليومية: يوم واحد في صورة واحدة — الجرعات وخطة اليوم والقياسات والأعراض والمواعيد
 // مرتبة بالوقت، مع تسجيل يومي (المزاج والطاقة والنوم) وسلسلة أيام متتابعة ونسبة آخر ٧ أيام.
-import { tr, LANG } from './i18n.js';
+import { tr, LANG, arCount } from './i18n.js';
 import React, { useMemo, useState } from 'react';
 import { Check, Clock, X, Smile, Zap, BedDouble, Flame, Pill, Activity, Stethoscope, CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
@@ -179,7 +179,7 @@ export default function Journey({ meds = [], vitals = {}, symptoms = [], plan = 
                   <div className="h-full rounded-full bg-teal-500" style={{ width: `${Math.min(100, w.due ? (w.taken / w.due) * 100 : (w.active ? 100 : 0))}%` }} />
                 </div>
                 <span className="w-28 text-end text-xs text-slate-500">
-                  {w.taken}/{w.due} {tr('doses', 'جرعات')}{w.readings ? ` · ${w.readings} ${tr('readings', 'قياس')}` : ''}{w.checked ? ' · ✓' : ''}
+                  {w.taken}/{w.due} {tr('doses', 'جرعات')}{w.readings ? ` · ${w.readings} ${LANG === 'ar' ? arCount(w.readings, ['قياس', 'قياسين', 'قياسات']) : tr('readings')}` : ''}{w.checked ? ' · ✓' : ''}
                 </span>
               </div>
             ))}

@@ -231,6 +231,19 @@ const AR = {
 // tr('Save') من القاموس، أو tr('English', 'عربي') مباشرة
 export const tr = (en, ar) => (LANG === 'ar' ? ar ?? AR[en] ?? en : en);
 
+// جمع عربي بسيط: ١ مفرد، ٢ مثنى، ٣-١٠ جمع، وأكتر من كده مفرد
+export const arCount = (n, [one, two, few]) => (Number(n) === 1 ? one : Number(n) === 2 ? two : Number(n) >= 3 && Number(n) <= 10 ? few : one);
+
+// تاريخ مقروء: 2026-12-26 -> ٢٦ ديسمبر ٢٠٢٦ في العربي، 26 Dec 2026 في الإنجليزي
+export const fmtDate = (d) => {
+  if (!d) return '';
+  const s = String(d).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return String(d);
+  const dt = new Date(`${s}T00:00:00`);
+  if (Number.isNaN(dt.getTime())) return String(d);
+  return dt.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
 export const switchLang = () => {
   localStorage.setItem('caremate2:lang', LANG === 'ar' ? 'en' : 'ar');
   window.location.reload();

@@ -1,4 +1,4 @@
-import { tr, LANG, switchLang } from './i18n.js';
+import { tr, LANG, switchLang, fmtDate } from './i18n.js';
 import { Mail as MailIcon, Linkedin as LinkedinIcon, Facebook as FacebookIcon, Instagram as InstagramIcon } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -846,7 +846,7 @@ export default function App({ session }) {
             <div key={a.id} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
               <div className="w-11 h-11 rounded-full bg-blue-100 flex items-center justify-center font-semibold text-blue-800">{(a.doctor.replace(/^(Dr\.?|دكتور|د\.|د\/)\s*/i, '')[0] || 'D').toUpperCase()}</div>
               <div className="flex-1"><p className="font-medium text-slate-800">{a.doctor}</p><p className="text-xs text-slate-500">{a.spec}</p>
-                <p className="text-xs text-slate-500">{a.date} {tr('at', 'الساعة')} {fmt12(a.time)} • {a.place}</p></div>
+                <p className="text-xs text-slate-500">{fmtDate(a.date)} {tr('at', 'الساعة')} {fmt12(a.time)} • {a.place}</p></div>
               <button onClick={() => { go('book'); setForm(a); }} className="text-xs font-semibold text-teal-700">{tr('Edit', 'تعديل')}</button>
               <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setAppts(appts.filter((x) => x.id !== a.id))} aria-label={tr('Cancel appointment')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
             </div>
