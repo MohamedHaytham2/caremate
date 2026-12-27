@@ -52,7 +52,9 @@ const newId = (p) => `${p}_${Date.now().toString(36)}_${Math.random().toString(3
 
 async function readGroup(id) {
   const g = await get(grpKey(id));
-  return g && Array.isArray(g.members) ? g : null;
+  if (!g || !Array.isArray(g.members)) return null;
+  if (Array.isArray(g.messages)) g.messages = [...g.messages].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+  return g;
 }
 async function saveGroup(g) {
   await set(grpKey(g.id), { ...g, updatedAt: Date.now() });
@@ -74,7 +76,10 @@ const brief = (u) => ({ id: u.id, name: String(u.name || ''), email: String(u.em
 
 async function readThread(pair) {
   const t = await get(threadKey(pair));
-  return t && Array.isArray(t.messages) ? t : { messages: [] };
+  if (!t || !Array.isArray(t.messages)) return { messages: [] };
+  // الترتيب مضمون بالأقدم الأول مهما كان ترتيب التخزين
+  t.messages = [...t.messages].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+  return t;
 }
 async function writeThread(pair, thread) {
   await set(threadKey(pair), { messages: thread.messages.slice(-MAX_MSGS), updatedAt: Date.now() });

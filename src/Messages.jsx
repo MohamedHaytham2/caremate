@@ -51,7 +51,7 @@ export default function Messages({ onBack, say, initial }) {
     setOpen(item); setView('thread'); setMsgs([]); setMeta(null);
     try {
       const d = item.kind === 'group' ? await groupThread(item.id) : await threadWith(item.id);
-      setMsgs(d.messages || []); setMe(d.me || ''); if (d.group) setMeta(d.group);
+      setMsgs([...(d.messages || [])].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')))); setMe(d.me || ''); if (d.group) setMeta(d.group);
       if (item.kind !== 'group' && (!item.name || !item.email)) {
         const other = Object.values(d.people || {}).find((u) => u.id !== d.me) || {};
         setOpen({ ...item, name: other.name || '', email: other.email || '' });
@@ -68,6 +68,22 @@ export default function Messages({ onBack, say, initial }) {
   const [secs, setSecs] = useState(0);
 
   useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [msgs, view]);
+  // والمحادثة مفتوحة: بنسحب الجديد كل 8 ثواني عشان الرسالة تظهر تحت على طول
+  useEffect(() => {
+    if (view !== 'thread' || !open) return;
+    let stop = false;
+    const id = setInterval(async () => {
+      if (stop) return;
+      try {
+        const d = open.kind === 'group' ? await groupThread(open.id) : await threadWith(open.id);
+        if (stop) return;
+        const next = [...(d.messages || [])].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+        setMsgs((prev) => (next.length !== prev.length ? next : prev));
+        if (d.group) setMeta(d.group);
+      } catch {}
+    }, 8000);
+    return () => { stop = true; clearInterval(id); };
+  }, [view, open && open.id, open && open.kind]);
 
   const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 
