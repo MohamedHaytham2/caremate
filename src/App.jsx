@@ -473,7 +473,7 @@ export default function App({ session }) {
               </button>
             )}
           </div>
-          <button onClick={() => go('reminders')} aria-label="Reminders" className="relative p-2 rounded-full bg-white shadow-sm">
+          <button onClick={() => go('reminders')} aria-label={tr('Reminders')} className="relative p-2 rounded-full bg-white shadow-sm">
             <Bell className="w-5 h-5" />{next.length > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />}
           </button>
         </div>
@@ -488,7 +488,7 @@ export default function App({ session }) {
             </div>
           </div>
           <div className="mt-4 flex items-center gap-2 rounded-full border border-slate-200 bg-white p-1.5 focus-within:border-teal-500">
-            <input aria-label="Ask the AI assistant" dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={tr('Type your question...', 'اكتب سؤالك...')} className="min-w-0 flex-1 bg-transparent px-3 text-sm text-slate-800 outline-none" />
+            <input aria-label={tr('Ask the AI assistant')} dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={tr('Type your question...', 'اكتب سؤالك...')} className="min-w-0 flex-1 bg-transparent px-3 text-sm text-slate-800 outline-none" />
             <button aria-label={ask.trim() ? tr('Send', 'إرسال') : tr('Open', 'افتح')} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${TEAL}`}><Send className="w-4 h-4 rtl:-scale-x-100" /></button>
           </div>
           <p className="mt-3 text-center text-[11px] text-slate-400">{tr('Your question and health data are sent to an external AI service.', 'سؤالك وبياناتك الصحية بتتبعت لخدمة ذكاء اصطناعي خارجية.')}</p>
@@ -501,8 +501,8 @@ export default function App({ session }) {
             <div className="rounded-xl bg-sky-50 p-3"><p className="text-xl font-bold text-sky-600">{vals(sugar).at(-1) ?? '—'}</p><p className="text-xs text-slate-500">{tr("Blood Sugar")}</p></div>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-xl bg-orange-50 p-3"><p className="text-xl font-bold text-orange-600">{vals(temp).at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> °C</span></p><p className="text-xs text-slate-500">{tr("Temperature")}</p></div>
-            <div className="rounded-xl bg-violet-50 p-3"><p className="text-xl font-bold text-violet-600">{vals(pulse).at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> bpm</span></p><p className="text-xs text-slate-500">{tr("Pulse (HR)")}</p></div>
+            <div className="rounded-xl bg-orange-50 p-3"><p dir="ltr" className="text-xl font-bold text-orange-600">{vals(temp).at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> °C</span></p><p className="text-xs text-slate-500">{tr("Temperature")}</p></div>
+            <div className="rounded-xl bg-violet-50 p-3"><p dir="ltr" className="text-xl font-bold text-violet-600">{vals(pulse).at(-1) ?? '—'}<span className="text-xs font-normal text-slate-500"> bpm</span></p><p className="text-xs text-slate-500">{tr("Pulse (HR)")}</p></div>
           </div>
         </div>
         {(() => {
@@ -513,7 +513,7 @@ export default function App({ session }) {
             <div className="mx-5 mt-5 rounded-2xl bg-white p-4 shadow-sm">
               <div className="mb-2 flex items-center justify-between">
                 <p className="font-semibold text-slate-800">{tr("Today's plan", 'خطة النهارده')}</p>
-                <button onClick={() => go('plan')} className="text-sm text-teal-600">{s.todayDone}/{s.todayItems.length} · {tr('See all', 'الكل')}</button>
+                <button onClick={() => go('plan')} className="text-sm text-teal-600"><span dir="ltr">{s.todayDone}/{s.todayItems.length}</span> · {tr('See all', 'الكل')}</button>
               </div>
               {show.length === 0 && <p className="text-sm text-slate-500">{tr('Nothing due today.', 'مفيش حاجة مستحقة النهارده.')}</p>}
               {show.map((i) => {
@@ -599,11 +599,11 @@ export default function App({ session }) {
           {list.length === 0 && <p className="text-center text-slate-400 py-10">{tr("Nothing here yet.")}</p>}
           {list.map((m) => (
             <div key={m.id} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
-              <button onClick={() => toggle(m.id, today())} aria-label="Mark taken" className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${isDone(m) ? 'bg-teal-600 border-teal-600' : 'border-slate-300'}`}>{isDone(m) && <Check className="w-4 h-4 text-white" />}</button>
-              <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note || m.freq}</p></div>
+              <button onClick={() => toggle(m.id, today())} aria-label={tr('Mark taken')} className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${isDone(m) ? 'bg-teal-600 border-teal-600' : 'border-slate-300'}`}>{isDone(m) && <Check className="w-4 h-4 text-white" />}</button>
+              <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note || tr(m.freq)}</p></div>
               <span className="text-xs text-slate-500">{fmt12(m.time)}</span>
                             <button onClick={() => { go('addMed'); setForm(m); }} className="text-xs font-semibold text-teal-700">{tr('Edit', 'تعديل')}</button>
-              <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setMeds(meds.filter((x) => x.id !== m.id))} aria-label="Delete" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+              <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setMeds(meds.filter((x) => x.id !== m.id))} aria-label={tr('Delete')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
             </div>
           ))}
         </div>
@@ -846,7 +846,7 @@ export default function App({ session }) {
               <div className="flex-1"><p className="font-medium text-slate-800">{a.doctor}</p><p className="text-xs text-slate-500">{a.spec}</p>
                 <p className="text-xs text-slate-500">{a.date} {tr('at', 'الساعة')} {fmt12(a.time)} • {a.place}</p></div>
               <button onClick={() => { go('book'); setForm(a); }} className="text-xs font-semibold text-teal-700">{tr('Edit', 'تعديل')}</button>
-              <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setAppts(appts.filter((x) => x.id !== a.id))} aria-label="Cancel appointment" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+              <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setAppts(appts.filter((x) => x.id !== a.id))} aria-label={tr('Cancel appointment')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
             </div>
           ))}
         </div>
@@ -952,7 +952,7 @@ export default function App({ session }) {
             <div key={c.id} className="flex items-center gap-3 py-2 border-b border-slate-100">
               <div className="flex-1"><p className="font-medium">{c.name}</p><p className="text-xs text-slate-500">{c.phone}</p></div>
               <a href={`tel:${c.phone.replace(/\s/g, '')}`} aria-label={`Call ${c.name}`} className="p-2 rounded-full bg-teal-50 text-teal-700"><Phone className="w-4 h-4" /></a>
-              <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setContacts(contacts.filter((x) => x.id !== c.id))} aria-label="Delete contact" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+              <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setContacts(contacts.filter((x) => x.id !== c.id))} aria-label={tr('Delete contact')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
             </div>
           ))}
           <form onSubmit={addContact} className="mt-3 space-y-2">
@@ -1124,7 +1124,7 @@ export default function App({ session }) {
         {showNav && (
           <nav className="print:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-2xl lg:max-w-4xl bg-white border-t border-slate-200 flex justify-around items-end px-2 pt-2 pb-3">
             {nav.slice(0, 2).map(([k, I, l]) => <button key={k} onClick={() => go(k)} className={`flex flex-col items-center text-xs gap-0.5 ${screen === k ? 'text-teal-600' : 'text-slate-400'}`}><I className="w-6 h-6" />{tr(l)}</button>)}
-            <button onClick={() => go('addMed')} aria-label="Add medication" className="-mt-7 w-14 h-14 rounded-full bg-teal-600 text-white shadow-lg flex items-center justify-center"><Plus className="w-7 h-7" /></button>
+            <button onClick={() => go('addMed')} aria-label={tr('Add medication')} className="-mt-7 w-14 h-14 rounded-full bg-teal-600 text-white shadow-lg flex items-center justify-center"><Plus className="w-7 h-7" /></button>
             {nav.slice(2).map(([k, I, l]) => <button key={k} onClick={() => go(k)} className={`flex flex-col items-center text-xs gap-0.5 ${screen === k ? 'text-teal-600' : 'text-slate-400'}`}><I className="w-6 h-6" />{tr(l)}</button>)}
           </nav>
         )}

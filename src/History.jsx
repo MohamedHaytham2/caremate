@@ -102,7 +102,7 @@ export default function History({ profile, setProfile, list, setList, record, on
                 <p className="font-medium text-slate-800" dir="auto">{rx.diagnosis || tr('Prescription')}</p>
                 <p className="text-xs text-slate-500">{[rx.date, rx.doctor].filter(Boolean).join(' • ')}</p>
               </div>
-              <button onClick={() => window.confirm(tr('Delete this prescription?', 'تمسح الروشتة دي؟')) && store(list.filter((x) => x.id !== rx.id))} aria-label="Delete prescription" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+              <button onClick={() => window.confirm(tr('Delete this prescription?', 'تمسح الروشتة دي؟')) && store(list.filter((x) => x.id !== rx.id))} aria-label={tr('Delete prescription')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
             </div>
             {rx.text && <p className="text-sm text-slate-600 whitespace-pre-wrap" dir="auto">{rx.text}</p>}
             {rx.file && (rx.file.startsWith('data:image')
@@ -127,12 +127,12 @@ export default function History({ profile, setProfile, list, setList, record, on
                       <input type="checkbox" disabled={m.added} checked={!!(m.pick || m.added)} onChange={(e) => editFound(rx, j, { pick: e.target.checked })} />
                       {m.added ? tr('Added') : tr('Reviewed, add it', 'راجعته، ضيفه')}{m.unclear && <span className="text-amber-700">• {tr('Unclear writing', 'خط غير واضح')}</span>}
                     </label>
-                    <input aria-label="Medicine name" placeholder={tr('Medicine name')} className={input} disabled={m.added} value={m.name} onChange={(e) => editFound(rx, j, { name: e.target.value })} />
+                    <input aria-label={tr('Medicine name')} placeholder={tr('Medicine name')} className={input} disabled={m.added} value={m.name} onChange={(e) => editFound(rx, j, { name: e.target.value })} />
                     <div className="grid grid-cols-2 gap-2">
-                      <input aria-label="Dosage" placeholder={tr('Dosage')} className={input} disabled={m.added} value={m.dosage} onChange={(e) => editFound(rx, j, { dosage: e.target.value })} />
-                      <input aria-label="Reminder time" type="time" className={input} disabled={m.added} value={m.time} onChange={(e) => editFound(rx, j, { time: e.target.value })} />
+                      <input aria-label={tr('Dosage')} placeholder={tr('Dosage')} className={input} disabled={m.added} value={m.dosage} onChange={(e) => editFound(rx, j, { dosage: e.target.value })} />
+                      <input aria-label={tr('Reminder time')} type="time" className={input} disabled={m.added} value={m.time} onChange={(e) => editFound(rx, j, { time: e.target.value })} />
                     </div>
-                    <input aria-label="Instructions" placeholder={tr('Instructions')} dir="auto" className={input} disabled={m.added} value={m.instructions} onChange={(e) => editFound(rx, j, { instructions: e.target.value })} />
+                    <input aria-label={tr('Instructions')} placeholder={tr('Instructions')} dir="auto" className={input} disabled={m.added} value={m.instructions} onChange={(e) => editFound(rx, j, { instructions: e.target.value })} />
                   </div>
                 ))}
                 <button onClick={() => addPicked(rx)} className={`w-full rounded-xl py-2.5 font-semibold ${TEAL}`}>{tr("Add to Medications")}</button>

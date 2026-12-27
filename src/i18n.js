@@ -221,7 +221,11 @@ const AR = {
  "Task": "مهمة",
  "Unit": "الوحدة",
  "What's new": "الجديد",
- "Your question": "سؤالك"
+ "Your question": "سؤالك",
+ "Import from a device": "استيراد من جهازك",
+ "Marked as taken": "اتسجلت كأخدتها",
+ "Snoozed for later": "اتأجلت لبعدين",
+ "Skipped and saved": "اتسجلت إنك ماخدتهاش"
 };
 
 // tr('Save') من القاموس، أو tr('English', 'عربي') مباشرة

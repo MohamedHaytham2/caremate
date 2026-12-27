@@ -18,6 +18,7 @@ const COMMON = [
 ];
 
 const label = (s) => (s === 'other' ? tr('Other', 'حاجة تانية') : tr(...(COMMON.find((c) => c[0] === s)?.slice(1) || ['Symptom', 'عرض'])));
+export const symptomLabel = label;
 
 const REGION_LABEL = {
   head: ['Head', 'الرأس'],

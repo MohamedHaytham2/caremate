@@ -4,6 +4,7 @@ import { tr, LANG } from './i18n.js';
 import React, { useMemo, useState } from 'react';
 import { Activity, Droplet, Scale, Stethoscope, Pill, AlertTriangle, TrendingUp, TrendingDown, Minus, ChevronRight } from 'lucide-react';
 import { Top } from './ui.jsx';
+import { symptomLabel } from './Symptoms.jsx';
 import { adherenceFor, todayStr } from './adherence.js';
 
 const shift = (d, n) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -54,7 +55,7 @@ export default function Trends({ vitals = {}, life = {}, symptoms = [], meds = [
     for (const s of syms) { const k = s.symptom === 'other' ? (s.name || 'other') : s.symptom; map.set(k, (map.get(k) || 0) + 1); }
     return [...map.entries()].sort((a, b) => b[1] - a[1])[0] || null;
   }, [syms]);
-  if (worstSym && worstSym[1] >= 3) flags.push(tr(`The same symptom was logged ${worstSym[1]} times: ${worstSym[0]}.`, `نفس العرض اتسجل ${worstSym[1]} مرات: ${worstSym[0]}.`));
+  if (worstSym && worstSym[1] >= 3) flags.push(tr(`The same symptom was logged ${worstSym[1]} times: ${worstSym[0]}.`, `نفس العرض اتسجل ${worstSym[1]} مرات: ${symptomLabel(worstSym[0])}.`));
 
   const Card = ({ icon: I, title, color, s, unit, data }) => (
     <div className="rounded-2xl bg-white p-4 shadow-sm">
@@ -114,7 +115,7 @@ export default function Trends({ vitals = {}, life = {}, symptoms = [], meds = [
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="flex items-center gap-2 font-semibold text-slate-800"><Stethoscope className="w-4 h-4 text-amber-600" /> {tr('Symptoms', 'الأعراض')}</p>
           <p className="mt-1 text-2xl font-bold text-slate-800">{syms.length} <span className="text-sm font-normal text-slate-500">{tr('logged', 'مسجل')}</span></p>
-          {worstSym && <p className="text-xs text-slate-500">{tr('Most logged', 'الأكتر تكرارًا')}: {worstSym[0]} ({worstSym[1]})</p>}
+          {worstSym && <p className="text-xs text-slate-500">{tr('Most logged', 'الأكتر تكرارًا')}: {symptomLabel(worstSym[0])} ({worstSym[1]})</p>}
           <div className="mt-2 flex items-end gap-1">
             {Array.from({ length: 12 }, (_, i) => {
               const step = Math.ceil(days / 12);

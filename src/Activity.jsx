@@ -26,6 +26,30 @@ const LABELS = {
   'admin.stepdown': [Ban, 'Admin access removed from this account', 'اتشال دخول المسؤول من الحساب ده'],
 };
 
+const SAVED = {
+  meds: ['Medicines', 'الأدوية'], bp: ['Blood pressure', 'الضغط'], sugar: ['Blood sugar', 'السكر'],
+  temp: ['Temperature', 'الحرارة'], pulse: ['Pulse', 'النبض'], oxygen: ['Oxygen', 'الأكسجين'],
+  resp: ['Breathing', 'التنفس'], vaccines: ['Vaccinations', 'التطعيمات'], life: ['Lifestyle', 'نمط الحياة'],
+  lifeGoals: ['Lifestyle goals', 'أهداف نمط الحياة'], documents: ['Documents', 'المستندات'],
+  sosLog: ['Emergency log', 'سجل الطوارئ'], appts: ['Appointments', 'المواعيد'], contacts: ['Contacts', 'جهات الاتصال'],
+  symptoms: ['Symptoms', 'الأعراض'], labs: ['Labs', 'التحاليل'], plan: ['Care plan', 'خطة الرعاية'],
+  profile: ['Personal details', 'البيانات الشخصية'], rx: ['Prescriptions', 'الروشتات'],
+  chat: ['Assistant chat', 'محادثة المساعد'], checkins: ['Daily check-ins', 'التسجيل اليومي'],
+  interactions: ['Drug interactions', 'تفاعل الأدوية'], user: ['Account details', 'بيانات الحساب'],
+};
+// أسماء المفاتيح الداخلية مش للمستخدم: بنحوّلها لأسماء مفهومة ومن غير تكرار
+const savedNames = (changed) => {
+  const seen = new Set(), out = [];
+  for (const k of changed || []) {
+    const name = String(k).split(':').pop();
+    const hit = SAVED[name];
+    if (!hit || seen.has(name)) continue;
+    seen.add(name);
+    out.push(tr(hit[0], hit[1]));
+  }
+  return out;
+};
+
 const when = (iso) => new Date(iso).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 export default function Activity({ onBack }) {
@@ -49,7 +73,8 @@ export default function Activity({ onBack }) {
         <div className="rounded-2xl bg-white shadow-sm divide-y divide-slate-100">
           {(events || []).map((e, i) => {
             const [Icon, en, ar] = LABELS[e.event] || [ShieldCheck, e.event, e.event];
-            const extra = e.event === 'data.save' && e.changed?.length ? ` — ${e.changed.join(', ')}` : '';
+            const names = e.event === 'data.save' ? savedNames(e.changed) : [];
+            const extra = names.length ? ` — ${names.join(' · ')}` : '';
             return (
               <div key={i} className="flex items-start gap-3 px-4 py-3">
                 <Icon className="mt-0.5 w-4 h-4 shrink-0 text-teal-600" aria-hidden />

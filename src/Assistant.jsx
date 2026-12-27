@@ -156,7 +156,7 @@ export default function Assistant({ chat, setChat, record, question, onSent, onB
           <p key={i} dir="auto" className={`w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 text-sm ${m.role === 'user' ? 'ml-auto bg-teal-600 text-white' : 'bg-white shadow-sm'}`}>{m.content}
             {m.role === 'assistant' && (
               <span className="mt-1 flex gap-3 text-teal-600">
-                {window.speechSynthesis && <button aria-label="Read aloud" onClick={() => speak(m.content)}><Volume2 className="w-4 h-4" /></button>}
+                {window.speechSynthesis && <button aria-label={tr('Read aloud')} onClick={() => speak(m.content)}><Volume2 className="w-4 h-4" /></button>}
                 {window.speechSynthesis && <button aria-label={tr('Stop reading', 'وقف القراءة')} onClick={stopSpeaking}><Square className="w-4 h-4" /></button>}
                 <button aria-label={tr('Copy', 'نسخ')} onClick={() => navigator.clipboard?.writeText(m.content)}><Copy className="w-4 h-4" /></button>
               </span>
@@ -183,8 +183,8 @@ export default function Assistant({ chat, setChat, record, question, onSent, onB
         )}
         <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} className="hidden" />
         <button type="button" aria-label={tr('Attach a photo', 'ارفع صورة')} onClick={() => fileRef.current?.click()} className={`rounded-xl px-3 ${img ? 'bg-teal-50 text-teal-700' : 'border border-slate-200'}`}><ImagePlus className="w-5 h-5" /></button>
-        <input aria-label="Your question" dir="auto" value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) voiced.current = false; }} placeholder={writing ? tr('Listening...', 'بسمعك...') : tr('Type your question...', 'اكتب سؤالك...')} className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-2 outline-none focus:border-teal-500" />
-        <button aria-label="Send" disabled={busy || writing} className={`rounded-xl px-4 disabled:opacity-50 ${TEAL}`}><Send className="w-5 h-5" /></button>
+        <input aria-label={tr('Your question')} dir="auto" value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) voiced.current = false; }} placeholder={writing ? tr('Listening...', 'بسمعك...') : tr('Type your question...', 'اكتب سؤالك...')} className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-2 outline-none focus:border-teal-500" />
+        <button aria-label={tr('Send')} disabled={busy || writing} className={`rounded-xl px-4 disabled:opacity-50 ${TEAL}`}><Send className="w-5 h-5" /></button>
       </form>
     </div>
   );

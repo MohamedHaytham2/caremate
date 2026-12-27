@@ -165,7 +165,7 @@ export default function DoctorDesk({ user, onLogout }) {
     return (
       <div className="min-h-screen bg-slate-100">
         <div className="mx-auto min-h-screen max-w-md bg-slate-50 pb-10 text-slate-800 shadow-xl md:max-w-2xl">
-          <Top title="Patient record" onBack={() => { setOpen(null); setView(null); }} right={<button onClick={() => openPatient(open)} aria-label="Refresh" className="rounded-full bg-white p-2 shadow-sm ring-1 ring-slate-200"><RefreshCw className="h-4 w-4 text-teal-700" /></button>} />
+          <Top title="Patient record" onBack={() => { setOpen(null); setView(null); }} right={<button onClick={() => openPatient(open)} aria-label={tr('Refresh')} className="rounded-full bg-white p-2 shadow-sm ring-1 ring-slate-200"><RefreshCw className="h-4 w-4 text-teal-700" /></button>} />
           <div className="space-y-3 px-5">
             {err && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{err}</p>}
             {!view && !err && <p className="rounded-2xl bg-white p-4 text-sm text-slate-500 shadow-sm">{tr('Loading…', 'بيحمّل…')}</p>}
