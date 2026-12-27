@@ -29,7 +29,7 @@ import { playDoseChime } from './sound.js';
 import ActivityLog from './Activity.jsx';
 import { adminState } from './portal.js';
 import Messages from './Messages.jsx';
-import { myUnread } from './messages.js';
+import { myUnread, myConversations } from './messages.js';
 import Journey from './Journey.jsx';
 import Family from './Family.jsx';
 import Vaccines from './Vaccines.jsx';
@@ -208,6 +208,7 @@ export default function App({ session }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [unread, setUnread] = useState(0);
   const [banner, setBanner] = useState(null);
+  const unreadRef = useRef(0);
   const [bgPush, setBgPush] = useState('off');
   const [srvSub, setSrvSub] = useState(null);
   useEffect(() => { backgroundState().then(setBgPush).catch(() => setBgPush('off')); }, []);
@@ -286,9 +287,11 @@ export default function App({ session }) {
       if (stop) return;
       const n = await myUnread().catch(() => null);
       if (n === null || stop) return;
-      let grew = false;
-      setUnread((prev) => { grew = n > prev; return n; });
-      if (grew) {
+      // المقارنة بره الـ updater: الـ updater بيتنفذ بعد كده، فالمتغير بيفضل غلط
+      const prev = unreadRef.current;
+      unreadRef.current = n;
+      setUnread(n);
+      if (n > prev) {
         try { playDoseChime(); } catch {}
         try {
           const d = await myConversations();
