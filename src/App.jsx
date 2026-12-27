@@ -112,8 +112,8 @@ function ChangeEmail({ current, onChanged, say }) {
   return (
     <div className="space-y-2">
       <p className="text-xs text-slate-500">{tr('This is the email you log in with, and where the app reaches you. You stay signed in on this device after the change.', 'ده الإيميل اللي بتدخل بيه، واللي التطبيق بيوصلك عليه. وهتفضل داخل على الجهاز ده بعد التغيير.')}</p>
-      <Field label={tr('New email', 'الإيميل الجديد')} value={email} onChange={setEmail} type="email" />
-      <Field label={tr('Your password', 'الباسورد بتاعك')} value={pw} onChange={setPw} type="password" />
+      <Field label={tr('New email', 'الإيميل الجديد')} value={email} onChange={(e) => setEmail(e.target.value)} type="email" />
+      <Field label={tr('Your password', 'الباسورد بتاعك')} value={pw} onChange={(e) => setPw(e.target.value)} type="password" />
       <div className="grid grid-cols-2 gap-2">
         <button onClick={() => { setOpen(false); setEmail(''); setPw(''); }} className="rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600">{tr('Cancel', 'إلغاء')}</button>
         <button disabled={busy || !email || !pw} onClick={async () => {
@@ -142,7 +142,7 @@ function DeleteAccount({ say }) {
   return (
     <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/60 p-3">
       <p className="text-xs text-red-800">{tr('This deletes the account and everything in it: records, family profiles, doctor consents, reminders and the change log. It cannot be undone.', 'ده بيمسح الحساب وكل اللي فيه: السجلات وملفات العيلة وموافقات الدكاترة والتنبيهات وسجل التغييرات. ومش ممكن الرجوع بعد كده.')}</p>
-      <Field label={tr('Your password', 'الباسورد بتاعك')} value={pw} onChange={setPw} type="password" />
+      <Field label={tr('Your password', 'الباسورد بتاعك')} value={pw} onChange={(e) => setPw(e.target.value)} type="password" />
       <div className="grid grid-cols-2 gap-2">
         <button onClick={() => { setOpen(false); setPw(''); }} className="rounded-xl bg-white py-2.5 text-sm font-semibold text-slate-600">{tr('Cancel', 'إلغاء')}</button>
         <button disabled={busy || !pw} onClick={async () => {
