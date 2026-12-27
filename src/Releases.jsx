@@ -4,9 +4,20 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.11';
+export const VERSION = '1.12';
 
 export const RELEASES = [
+  {
+    v: '1.12',
+    date: '2026-12-27',
+    title: ['Change the email on your account, and stay signed in', 'غيّر إيميل حسابك، وتفضل داخل زي ما انت'],
+    items: [
+      ['From Settings you can change the email your account uses: type the new address and your password, and it is done', 'من الإعدادات تقدر تغيّر الإيميل اللي حسابك عليه: اكتب الإيميل الجديد والباسورد بتاعك وخلاص'],
+      ['The old address stops working for signing in straight away, the new one works everywhere: signing in, the doctor view and the app reaching you', 'الإيميل القديم مابقاش ينفع للدخول فورًا، والجديد شغال في كل حاجة: الدخول، وعرض الدكتور، ووصول التطبيق ليك'],
+      ['You stay signed in on this device after the change, so nothing closes under you in the middle of your work', 'بتفضل داخل على الجهاز ده بعد التغيير، فمفيش حاجة بتتقفل في نص شغلك'],
+      ['An address already used by another account is refused, and so is your current address, so two accounts can never share one email', 'أي إيميل مستخدم في حساب تاني بيترفض، وكذلك إيميلك الحالي، فمستحيل حسابين يبقوا على نفس الإيميل'],
+    ],
+  },
   {
     v: '1.11',
     date: '2026-12-27',

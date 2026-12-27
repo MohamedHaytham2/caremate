@@ -236,6 +236,31 @@ export async function handleAuth(req, res) {
       await logEvent(user.id, 'auth.password', {});
       return send(res, 200, { ok: true });
     }
+    if (action === 'change-email') {
+      const user = await currentUser(req);
+      if (!user) return bad(res, 401, 'auth');
+      const full = await get(`cm:user:${user.id}`);
+      if (!full) return bad(res, 401, 'auth');
+      // الباسورد مطلوب: الإيميل هو اسم الدخول، وتغييره من غير تأكيد خطر
+      if (!verifyPassword(String(body.password || ''), full.hash)) return bad(res, 403, 'bad_password');
+      const next = String(body.email || '').trim();
+      if (!validEmail(next)) return bad(res, 400, 'invalid_input');
+      const lower = next.toLowerCase();
+      if (lower === String(full.emailLower || full.email || '').toLowerCase()) return bad(res, 400, 'same_email');
+      if (await get(emailKey(lower))) return bad(res, 409, 'email_taken');
+      // الفهرس بيتنقل من الإيميل القديم للجديد، والحساب بيتحدّث من غير ما نلمس الجلسة
+      await del(emailKey(full.email));
+      full.email = next;
+      full.emailLower = lower;
+      full.emailVerified = false;
+      await set(`cm:user:${full.id}`, full);
+      await set(emailKey(lower), full.id);
+      await logEvent(full.id, 'auth.email', { to: next.slice(0, 80) });
+      // لو إرسال الإيميل متظبط، كود تأكيد بيروح على العنوان الجديد
+      if (mailOn()) { try { await issueCode('emailcode', full.id, next); } catch (e) { console.error('verify mail', e.message); } }
+      return send(res, 200, { user: publicUser(full) });
+    }
+
     if (action === 'delete-account') {
       const user = await currentUser(req);
       if (!user) return bad(res, 401, 'auth');

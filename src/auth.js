@@ -4,6 +4,7 @@ import { tr } from './i18n.js';
 const MESSAGES = {
   invalid_input: ['Check the name, the email and a password of 8 characters or more.', 'راجع الاسم والإيميل، والباسورد ٨ حروف على الأقل.'],
   email_taken: ['This email already has an account. Log in instead.', 'الإيميل ده عليه حساب بالفعل. سجل الدخول بدل كده.'],
+  same_email: ['This is already your email.', 'ده إيميلك الحالي بالفعل.'],
   bad_credentials: ['Wrong email or password.', 'الإيميل أو الباسورد غلط.'],
   too_many: ['Too many tries. Wait a quarter of an hour and try again.', 'محاولات كتير. استنى ربع ساعة وجرب تاني.'],
   too_large: ['The data is too large to save.', 'البيانات كبيرة على الحفظ.'],
@@ -52,6 +53,7 @@ export const resetByEmail = (email, code, password) => post('/api/auth', { actio
 export const logIn = (email, password) => post('/api/auth', { action: 'login', email, password });
 export const logOut = () => post('/api/auth', { action: 'logout' });
 export const deleteAccount = (password) => post('/api/auth', { action: 'delete-account', password });
+export const changeEmail = (password, email) => post('/api/auth', { action: 'change-email', password, email });
 
 // بترجع المستخدم، أو null لو مفيش جلسة. لو السيرفر مش متاح بترمي خطأ بكود offline
 // عشان التطبيق يقدر يشتغل من الكاش المحلي بدل ما يقفل على صاحبه.

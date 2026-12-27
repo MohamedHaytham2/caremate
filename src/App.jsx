@@ -38,7 +38,7 @@ import { prefixFor, activeId, activeProfile, loadProfiles, setActive } from './f
 import SharedView from './SharedView.jsx';
 import { localCheck } from './interactions-data.js';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
-import { signUp, logIn, logOut, deleteAccount } from './auth.js';
+import { signUp, logIn, logOut, deleteAccount, changeEmail } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
 
 // كل مفتاح بيتحفظ في مساحة الفرد المعروض دلوقتي (صاحب الحساب أو فرد من العيلة)
@@ -94,6 +94,40 @@ function Chart({ data, color = '#0d9488', min, max, pad = 10 }) {
       <polyline points={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
       {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3.5" fill={color} />)}
     </svg>
+  );
+}
+
+// تغيير إيميل الحساب: باسورد + إيميل جديد، والجلسة بتفضل شغالة بعد التغيير
+function ChangeEmail({ current, onChanged, say }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!open) return (
+    <div className="space-y-2">
+      <p dir="ltr" className="break-all text-sm text-teal-700">{current}</p>
+      <button onClick={() => setOpen(true)} className="w-full rounded-xl border border-teal-600 py-3 font-semibold text-teal-700">{tr('Change the email', 'غيّر الإيميل')}</button>
+    </div>
+  );
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-slate-500">{tr('This is the email you log in with, and where the app reaches you. You stay signed in on this device after the change.', 'ده الإيميل اللي بتدخل بيه، واللي التطبيق بيوصلك عليه. وهتفضل داخل على الجهاز ده بعد التغيير.')}</p>
+      <Field label={tr('New email', 'الإيميل الجديد')} value={email} onChange={setEmail} type="email" />
+      <Field label={tr('Your password', 'الباسورد بتاعك')} value={pw} onChange={setPw} type="password" />
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={() => { setOpen(false); setEmail(''); setPw(''); }} className="rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600">{tr('Cancel', 'إلغاء')}</button>
+        <button disabled={busy || !email || !pw} onClick={async () => {
+          setBusy(true);
+          try {
+            const r = await changeEmail(pw, email.trim());
+            onChanged(r.user.email);
+            say(tr('Email changed.', 'الإيميل اتغيّر.'));
+            setOpen(false); setEmail(''); setPw('');
+          } catch (e) { say(e.message); }
+          setBusy(false);
+        }} className={`rounded-xl py-2.5 text-sm font-semibold text-white disabled:opacity-50 ${TEAL}`}>{busy ? tr('Saving…', 'بيتحفظ…') : tr('Save the email', 'احفظ الإيميل')}</button>
+      </div>
+    </div>
   );
 }
 
@@ -1071,6 +1105,7 @@ export default function App({ session }) {
                 [tr('Notifications', 'الإشعارات'), perm === 'default'
                   ? <button onClick={enableNotifications} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Turn on notifications', 'شغّل الإشعارات')}</button>
                   : <p className="text-sm text-slate-600">{perm === 'granted' ? tr('On, while the app is open.', 'شغالة طول ما التطبيق مفتوح.') : tr('Not available. Check your browser settings.', 'مش متاحة. راجع إعدادات المتصفح.')}</p>],
+                [tr('Account email', 'إيميل الحساب'), <ChangeEmail current={user?.email} say={say} onChanged={(next) => setUser({ ...user, email: next })} />],
                 [tr('Your data', 'بياناتك'), (
                   <div className="space-y-2">
                     <button onClick={backup} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Save a backup', 'احفظ نسخة احتياطية')}</button>
