@@ -103,7 +103,8 @@ const ORDER = ['date', 'time', 'name', 'title', 'v', 'value', 'dosage', 'severit
 function rowText(item) {
   if (item === null || item === undefined) return '';
   if (typeof item !== 'object') return String(item);
-  const head = [item.date, item.time].filter(Boolean).join(' ');
+  // readings saved before this change carry only a full timestamp (at), no date
+  const head = [item.date || (item.at ? String(item.at).slice(0, 10) : ''), item.time].filter(Boolean).join(' ');
   const rest = ORDER.filter((k) => !['date', 'time'].includes(k))
     .map((k) => item[k])
     .filter((v) => v !== undefined && v !== null && v !== '' && typeof v !== 'object')

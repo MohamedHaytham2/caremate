@@ -706,12 +706,14 @@ export default function App({ session }) {
       if (bad(form.bp, 40, 300) || bad(form.sugar, 10, 1000) || bad(form.temp, 30, 45) || bad(form.pulse, 25, 250) || bad(form.oxygen, 50, 100) || bad(form.resp, 4, 60)) return say('Check the reading, the number looks wrong.');
       if (!form.bp && !form.sugar && !form.temp && !form.pulse && !form.oxygen && !form.resp) return say('Enter at least one reading.');
       const at = new Date().toISOString();
-      if (form.bp) setBp([...bp, { v: Number(form.bp), at }].slice(-30));
-      if (form.sugar) setSugar([...sugar, { v: Number(form.sugar), at }].slice(-30));
-      if (form.temp) setTemp([...temp, { v: Number(form.temp), at }].slice(-30));
-      if (form.pulse) setPulse([...pulse, { v: Number(form.pulse), at }].slice(-30));
-      if (form.oxygen) setOxygen([...oxygen, { v: Number(form.oxygen), at }].slice(-30));
-      if (form.resp) setResp([...resp, { v: Number(form.resp), at }].slice(-30));
+      // بنحفظ التاريخ كمان مش الوقت بس: صفحة الدكتور والتقارير بتقرا date
+      const entry = (v) => ({ v: Number(v), at, date: today() });
+      if (form.bp) setBp([...bp, entry(form.bp)].slice(-30));
+      if (form.sugar) setSugar([...sugar, entry(form.sugar)].slice(-30));
+      if (form.temp) setTemp([...temp, entry(form.temp)].slice(-30));
+      if (form.pulse) setPulse([...pulse, entry(form.pulse)].slice(-30));
+      if (form.oxygen) setOxygen([...oxygen, entry(form.oxygen)].slice(-30));
+      if (form.resp) setResp([...resp, entry(form.resp)].slice(-30));
       setForm({}); say('Reading added');
     };
     const Card = ({ title, icon: I, val, unit, data, color, goal, pad, note }) => (
