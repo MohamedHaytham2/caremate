@@ -83,6 +83,26 @@ export default function Admin({ onBack, say }) {
     setWorking(false);
   };
   useEffect(() => { if (state && state.admin) loadConvs(); }, [state]);
+  // المتصفح بيسحب المحادثات كل ١٠ ثواني: أي خيط جديد بيتعمل بعد ما فتحت الشاشة بيظهر لوحده
+  useEffect(() => {
+    if (!state || !state.admin || !msgOpen) return;
+    let stop = false;
+    const id = setInterval(() => { if (!stop) loadConvs(); }, 10000);
+    return () => { stop = true; clearInterval(id); };
+  }, [state && state.admin, msgOpen, open && open.id]);
+  // والمحادثة المفتوحة بتتحدث كل ٨ ثواني زي شاشة المستخدم
+  useEffect(() => {
+    if (!open) return;
+    let stop = false;
+    const id = setInterval(async () => {
+      if (stop) return;
+      try {
+        if (open.kind === 'group') { const d = await groupThread(open.id); if (stop) return; setMsgs(d.messages || []); setGrpMeta(d.group); const m = {}; (d.group?.members || []).forEach((u) => { m[u.id] = u; }); setPeople(m); }
+        else { const d = await adminThread(open.id); if (stop) return; setMsgs(d.messages || []); setPeople(d.people || {}); }
+      } catch {}
+    }, 8000);
+    return () => { stop = true; clearInterval(id); };
+  }, [open && open.kind, open && open.id]);
 
   const activate = async (e) => {
     e.preventDefault();

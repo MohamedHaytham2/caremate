@@ -218,12 +218,22 @@ export async function handleMessages(req, res) {
           const ub = await get(`cm:user:${b}`);
           const t = await readThread(pair);
           const last = t.messages[t.messages.length - 1];
-          if (!last) continue;
+          // خيط من غير رسايل (أو كل رسايله اتمسحت) بيفضل ظاهر في المتصفح،
+          // مش بيتشال، عشان المسؤول يشوف إن المحادثة موجودة أصلاً
           const seen = await get(seenKey(pair));
-          const fromU = last.from === a ? ua : ub;
-          rows.push({ pair, a: ua ? brief(ua) : { id: a }, b: ub ? brief(ub) : { id: b }, last: { text: last.text.slice(0, 120), at: last.at, from: last.from, fromName: String(fromU?.name || fromU?.email || '') }, count: t.messages.length, unseen: !seen || String(last.at) > String(seen), unreadA: unreadFor(t, a), unreadB: unreadFor(t, b) });
+          const fromU = last ? (last.from === a ? ua : ub) : null;
+          rows.push({
+            pair,
+            a: ua ? brief(ua) : { id: a },
+            b: ub ? brief(ub) : { id: b },
+            last: last ? { text: last.text.slice(0, 120), at: last.at, from: last.from, fromName: String(fromU?.name || fromU?.email || '') } : null,
+            count: t.messages.length,
+            unseen: !!(last && (!seen || String(last.at) > String(seen))),
+            unreadA: unreadFor(t, a),
+            unreadB: unreadFor(t, b),
+          });
         }
-        rows.sort((x, y) => String(y.last.at).localeCompare(String(x.last.at)));
+        rows.sort((x, y) => String(y.last?.at || '').localeCompare(String(x.last?.at || '')));
         // كل المجموعات كمان، بنفس الشكل
         const gidx = (await get(GINDEX)) || [];
         const groups = [];
