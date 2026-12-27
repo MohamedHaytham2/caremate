@@ -156,41 +156,53 @@ export default function Messages({ onBack, say }) {
   }
 
   if (view === 'new') {
+    const chips = picked.map((id) => dir.find((u) => u.id === id) || { id, name: '', email: '' });
     return (
       <div className="pb-28">
-        <Top title={tr('New message', 'رسالة جديدة')} onBack={() => { setView('list'); setPicked([]); setGname(''); }} />
+        <Top title={tr('New message', 'رسالة جديدة')} onBack={() => { setView('list'); setPicked([]); setGname(''); setQ(''); setDir([]); }} />
         <div className="space-y-3 px-5">
-          <div className="grid grid-cols-2 gap-2">
-            {[['direct', tr('One account', 'حساب واحد')], ['group', tr('Group', 'جروب')]].map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={`rounded-xl py-2.5 text-sm font-semibold ${tab === k ? TEAL : 'bg-white text-slate-600 shadow-sm'}`}>{l}</button>
-            ))}
+          <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-sm">
+            <Search className="h-4 w-4 text-slate-400" />
+            <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); if (e.target.value.trim()) loadDir(e.target.value); else setDir([]); }} placeholder={tr('Search by name or email', 'دوّر بالاسم أو الإيميل')} dir="auto" className="w-full text-sm outline-none" />
           </div>
-          {tab === 'group' && (
+          {picked.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {chips.map((u) => (
+                <span key={u.id} className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800">
+                  <span dir="auto">{u.name || u.email}</span>
+                  <button onClick={() => setPicked(picked.filter((x) => x !== u.id))} aria-label={tr('Remove', 'شيل')}><X className="h-3 w-3" /></button>
+                </span>
+              ))}
+            </div>
+          )}
+          {q.trim() === '' ? (
+            <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm">{tr('Type a name or an email to find an account.', 'اكتب اسم أو إيميل عشان تلاقي حساب.')}</p>
+          ) : (
+            <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
+              {dir.length === 0 && <p className="p-4 text-center text-sm text-slate-400">{tr('No accounts match.', 'مفيش حساب بالاسم ده.')}</p>}
+              {dir.slice(0, 6).map((u) => {
+                const on = picked.includes(u.id);
+                return (
+                  <button key={u.id} onClick={() => setPicked(on ? picked.filter((x) => x !== u.id) : [...picked, u.id])} className="flex w-full items-center gap-3 p-3 text-start">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700"><User className="h-4 w-4" /></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-800" dir="auto">{u.name || tr('Account', 'حساب')}</span><span dir="ltr" className="block truncate text-xs text-slate-500">{u.email}</span></span>
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${on ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-300'}`}><Check className="h-3 w-3" /></span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {picked.length === 1 && (
+            <button onClick={() => openThread({ kind: 'dm', id: chips[0].id, name: chips[0].name, email: chips[0].email })} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Open the conversation', 'افتح المحادثة')}</button>
+          )}
+          {picked.length >= 2 && (
             <div className="rounded-2xl bg-white p-3 shadow-sm">
               <label className="text-xs font-semibold text-slate-500">{tr('Group name', 'اسم الجروب')}</label>
               <input value={gname} onChange={(e) => setGname(e.target.value)} placeholder={tr('Family, work team…', 'العيلة، فريق الشغل…')} dir="auto" className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 text-sm outline-none focus:border-teal-500" />
-              <p className="mt-2 text-[11px] text-slate-400">{tr('Pick two accounts or more, then create the group.', 'اختار حسابين أو أكتر وبعدها اعمل الجروب.')} {picked.length ? `(${picked.length})` : ''}</p>
-              <button disabled={busy || !gname.trim() || picked.length < 2} onClick={makeGroup} className={`mt-2 w-full rounded-xl py-2.5 text-sm font-semibold disabled:opacity-50 ${TEAL}`}>{tr('Create group', 'اعمل الجروب')}</button>
+              <button disabled={busy || !gname.trim()} onClick={makeGroup} className={`mt-2 w-full rounded-xl py-2.5 text-sm font-semibold disabled:opacity-50 ${TEAL}`}>{tr('Create group with', 'اعمل جروب مع')} {picked.length} {tr('people', 'أشخاص')}</button>
             </div>
           )}
-          <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-sm">
-            <Search className="h-4 w-4 text-slate-400" />
-            <input value={q} onChange={(e) => { setQ(e.target.value); loadDir(e.target.value); }} placeholder={tr('Search by name or email', 'دوّر بالاسم أو الإيميل')} dir="auto" className="w-full text-sm outline-none" />
-          </div>
-          <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
-            {dir.length === 0 && <p className="p-4 text-center text-sm text-slate-400">{tr('No accounts match.', 'مفيش حساب بالاسم ده.')}</p>}
-            {dir.map((u) => {
-              const on = picked.includes(u.id);
-              return (
-                <button key={u.id} onClick={() => { if (tab === 'direct') { openThread({ kind: 'dm', id: u.id, name: u.name, email: u.email }); } else { setPicked(on ? picked.filter((x) => x !== u.id) : [...picked, u.id]); } }} className="flex w-full items-center gap-3 p-3 text-start">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700"><User className="h-4 w-4" /></span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-800" dir="auto">{u.name || tr('Account', 'حساب')}</span><span dir="ltr" className="block truncate text-xs text-slate-500">{u.email}</span></span>
-                  {tab === 'group' && <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${on ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-300'}`}><Check className="h-3 w-3" /></span>}
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-[11px] text-slate-400">{tr('Only names and emails are shown here. Nothing else about an account is visible.', 'بيظهر هنا الاسم والإيميل بس. مفيش أي حاجة تانية عن الحساب ظاهرة.')}</p>
+          <p className="text-[11px] text-slate-400">{tr('One account opens a private conversation; two or more make a group. Only names and emails are shown.', 'حساب واحد بيفتح محادثة خاصة؛ اتنين أو أكتر بيعملوا جروب. بيظهر الاسم والإيميل بس.')}</p>
         </div>
       </div>
     );
@@ -200,7 +212,7 @@ export default function Messages({ onBack, say }) {
     <div className="pb-28">
       <Top title={tr('Messages', 'الرسائل')} onBack={onBack} />
       <div className="space-y-3 px-5">
-        <button onClick={() => { setView('new'); setQ(''); setTab('direct'); loadDir(''); }} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${TEAL}`}><Plus className="h-4 w-4" /> {tr('New message or group', 'رسالة أو جروب جديد')}</button>
+        <button onClick={() => { setView('new'); setQ(''); setPicked([]); setGname(''); setDir([]); }} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${TEAL}`}><Plus className="h-4 w-4" /> {tr('New message or group', 'رسالة أو جروب جديد')}</button>
         <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
           {rows.length === 0 && <p className="p-6 text-center text-sm text-slate-400">{tr('No conversations yet.', 'مفيش محادثات لسه.')}</p>}
           {rows.map((c) => (
