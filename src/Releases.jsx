@@ -4,9 +4,19 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.17';
+export const VERSION = '1.18';
 
 export const RELEASES = [
+  {
+    v: '1.18',
+    date: '2026-12-27',
+    title: ['Messages in the main menu, and a notification for every message', 'الرسائل في القائمة الرئيسية، وإشعار على كل رسالة'],
+    items: [
+      ['The messages entry left Settings: it is now a row in the main list called "تواصل مع الدكتور دلوقتي", right above Settings, with the number of unread messages beside it', 'الرسائل خرجت من الإعدادات: بقت سطر في القائمة الرئيسية اسمه «تواصل مع الدكتور دلوقتي»، فوق الإعدادات على طول، وجنبه عدد الرسائل اللي ماتقرتش'],
+      ['Every message raises a notification: the sender\'s name and what they wrote, in a direct chat or in a group, and tapping it opens that conversation', 'كل رسالة بيطلع عليها إشعار: اسم اللي بعت واللي كتبه، في المحادثة الفردية أو الجروب، والضغط عليه بيفتح المحادثة دي'],
+      ['While the app is open the message tone plays once when a new message arrives, so you hear it even if you are on another screen', 'والتطبيق مفتوح، نغمة الرسائل بتشتغل مرة واحدة لما رسالة جديدة توصل، فتسمعها حتى لو انت في شاشة تانية'],
+    ],
+  },
   {
     v: '1.17',
     date: '2026-12-27',

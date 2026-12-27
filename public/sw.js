@@ -59,7 +59,7 @@ self.addEventListener('push', (event) => {
     timestamp: Date.now(),
     dir: 'rtl',
     lang: 'ar',
-    data: { medId: data.medId || '' },
+    data: { medId: data.medId || '', url: data.url || '/' },
     actions: data.medId ? [{ action: 'taken', title: 'خدتها' }] : [],
   }));
 });
@@ -67,10 +67,15 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   const data = event.notification.data || {};
   event.notification.close();
-  const target = event.action === 'taken' && data.medId ? `/?taken=${encodeURIComponent(data.medId)}` : '/';
+  const target = event.action === 'taken' && data.medId ? `/?taken=${encodeURIComponent(data.medId)}` : (data.url || '/');
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     const open = list.find((c) => c.url.includes(self.location.origin));
-    if (open) { if (event.action === 'taken') open.postMessage({ type: 'taken', medId: data.medId }); return open.focus(); }
+    if (open) {
+      // فتح المحادثة اللي جالها الإشعار جوه التطبيق المفتوح
+      if (target !== '/') open.postMessage({ type: 'navigate', url: target });
+      if (event.action === 'taken') open.postMessage({ type: 'taken', medId: data.medId });
+      return open.focus();
+    }
     return self.clients.openWindow(target);
   }));
 });

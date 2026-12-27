@@ -7,7 +7,7 @@ import { directory, recentContacts, myConversations, myGroups, threadWith, sendT
 
 const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
-export default function Messages({ onBack, say }) {
+export default function Messages({ onBack, say, initial }) {
   const [view, setView] = useState('list');
   const [rows, setRows] = useState([]);
   const [dir, setDir] = useState([]);
@@ -37,12 +37,22 @@ export default function Messages({ onBack, say }) {
   };
   const loadDir = async (term) => { try { setDir((await directory(term)).accounts || []); } catch {} };
   useEffect(() => { load(); }, []);
+  // إشعار اتفتح على محادثة معيّنة: بنفتحها على طول
+  useEffect(() => {
+    if (!initial || initial.kind === 'list') return;
+    if (initial.kind === 'group') openThread({ kind: 'group', id: initial.id, name: '' });
+    else openThread({ kind: 'dm', id: initial.id });
+  }, [initial && initial.kind, initial && initial.id]);
 
   const openThread = async (item) => {
     setOpen(item); setView('thread'); setMsgs([]); setMeta(null);
     try {
       const d = item.kind === 'group' ? await groupThread(item.id) : await threadWith(item.id);
       setMsgs(d.messages || []); setMe(d.me || ''); if (d.group) setMeta(d.group);
+      if (item.kind !== 'group' && (!item.name || !item.email)) {
+        const other = Object.values(d.people || {}).find((u) => u.id !== d.me) || {};
+        setOpen({ ...item, name: other.name || '', email: other.email || '' });
+      }
     } catch (e) { say(e.code === 'forbidden' ? tr('You are not part of this conversation.', 'انت مش طرف في المحادثة دي.') : tr('Could not open it.', 'مقدرتش أفتحها.')); }
   };
 

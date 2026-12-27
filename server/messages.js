@@ -321,7 +321,7 @@ export async function handleMessages(req, res) {
       for (const id of g.members) {
         if (id === user.id) continue;
         await logEvent(id, 'message.received', { group: g.name.slice(0, 40), id: msg.id });
-        await notifyUser(id, { title: g.name.slice(0, 40), body: `${me?.name ? me.name + ': ' : ''}${text ? text.slice(0, 110) : '🎤 رسالة صوتية'}`, tag: `grp-${g.id}`, url: '/?messages=1' }).catch(() => {});
+        await notifyUser(id, { title: `${me?.name ? me.name + ' · ' : ''}${g.name}`.slice(0, 60), body: text ? text.slice(0, 110) : '🎤 رسالة صوتية', tag: `grp-${g.id}`, url: `/?grp=${g.id}`, dir: 'rtl' }).catch(() => {});
       }
       return send(res, 201, { message: msg });
     }
@@ -427,7 +427,7 @@ export async function handleMessages(req, res) {
     await writeThread(pair, t);
     await logEvent(user.id, 'message.sent', { to: String(other.email || '').slice(0, 80), id: msg.id });
     await logEvent(to, 'message.received', { from: String(me?.email || '').slice(0, 80), id: msg.id });
-    await notifyUser(to, { title: String(me?.name || 'CareMate'), body: text ? text.slice(0, 120) : '🎤 رسالة صوتية', tag: `dm-${pair}`, url: '/?messages=1' }).catch(() => {});
+    await notifyUser(to, { title: String(me?.name || 'CareMate'), body: text ? text.slice(0, 120) : '🎤 رسالة صوتية', tag: `dm-${pair}`, url: `/?dm=${user.id}`, dir: 'rtl' }).catch(() => {});
     return send(res, 201, { message: msg, pair });
   } catch (e) {
     if (e.code === 'no_store') return send(res, 503, { error: 'store' });

@@ -180,6 +180,8 @@ export async function notifyUser(userId, payload) {
     await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
     return true;
   } catch (e) {
+    // بنسجل سبب الفشل عشان يبان في اللوج بدل ما يضيع
+    console.error('push failed', userId, e.statusCode || e.message || 'error');
     if (e.statusCode === 404 || e.statusCode === 410) {
       await del(subKey(userId));
       await set(SUBS, ((await get(SUBS)) || []).filter((id) => id !== userId));
