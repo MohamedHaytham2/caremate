@@ -45,6 +45,21 @@ import { signUp, logIn, logOut, deleteAccount, changeEmail } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
 
 // كل مفتاح بيتحفظ في مساحة الفرد المعروض دلوقتي (صاحب الحساب أو فرد من العيلة)
+// مسح كل حاجة محفوظة على الجهاز لحساب قديم: بيانات، خيوط، عدادات، نسخة المستخدم.
+// بنسيب اللغة والمظهر بس عشان التطبيق مايتقلبش شكله.
+function clearAccountCache(nextUser) {
+  try {
+    const keep = new Set(['caremate2:lang', 'caremate2:theme']);
+    const doomed = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('caremate') && !keep.has(k)) doomed.push(k);
+    }
+    doomed.forEach((k) => localStorage.removeItem(k));
+    if (nextUser) localStorage.setItem('caremate2:user', JSON.stringify(nextUser));
+  } catch {}
+}
+
 function useLocal(key, initial) {
   const full = useRef(prefixFor() + key).current;
   const [v, setV] = useState(() => {
@@ -235,6 +250,19 @@ export default function App({ session }) {
     navigator.serviceWorker.addEventListener('message', onMsg);
     return () => navigator.serviceWorker.removeEventListener('message', onMsg);
   }, []);
+
+  // الجلسة على السيرفر هي المصدر الوحيد لهوية الحساب على الجهاز ده.
+  // لو الكاش بيقول حساب تاني، بنمسحه ونعيد التحميل بحساب الجلسة.
+  useEffect(() => {
+    if (session?.state !== 'in' || !session.user) return;
+    const sid = session.user.id;
+    if (user && user.id && user.id !== sid) {
+      clearAccountCache(session.user);
+      window.location.replace('/');
+      return;
+    }
+    if (!user || !user.id) setUser(session.user);
+  }, [session?.state, session?.user?.id]);
 
   // هل الحساب ده مسؤول التطبيق؟ بنسأل مرة واحدة بعد الدخول
   useEffect(() => {
@@ -485,7 +513,9 @@ export default function App({ session }) {
         const made = await signUp(auth.name, auth.email, auth.password);
         if (made && made.codes) localStorage.setItem('caremate2ui:newCodes', JSON.stringify(made.codes));
       } else await logIn(auth.email, auth.password);
-      // الجلسة بقت موجودة: نعيد التحميل عشان التطبيق يقرا بيانات الحساب من السيرفر
+      // حساب جديد على نفس الجهاز: بنمسح كل كاش الحساب القديم قبل التحميل،
+      // وإلا بيانات الحساب السابق تفضل معروضة على الحساب الجديد
+      clearAccountCache();
       window.location.reload();
     } catch (err) {
       say(err.message);
@@ -496,10 +526,11 @@ export default function App({ session }) {
   const signOut = async () => {
     if (!window.confirm(tr('Log out of this account? Your data stays saved in the account.', 'تسجل الخروج من الحساب ده؟ بياناتك محفوظة في الحساب.'))) return;
     try { await pushRemote(); } catch {}
+    // الجهاز بيتشال من إشعارات الحساب ده، وإلا الحساب القديم يفضل يبعتله
+    try { await fetch('/api/push', { method: 'DELETE', credentials: 'same-origin' }); } catch {}
     try { await logOut(); } catch {}
     clearData();
-    localStorage.removeItem('caremate2:user');
-    localStorage.removeItem('caremate2:owner');
+    clearAccountCache();
     window.location.reload();
   };
 
@@ -1277,7 +1308,9 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health library', 'library'], ['Health Goals', 'info'], ['شات', 'messages'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const allItems = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health library', 'library'], ['Health Goals', 'info'], ['شات', 'messages'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    // لوحة الإدارة بتظهر للمسؤول بس؛ الشاشة نفسها والسيرفر بيرفضوا غير المسؤول
+    const items = isAdmin ? allItems : allItems.filter(([, to]) => to !== 'admin');
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={back} />
