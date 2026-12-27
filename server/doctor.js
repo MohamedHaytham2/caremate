@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { get, set } from './store.js';
 import { readData } from './vault.js';
-import { send, readJson, limited, clientIp } from './http.js';
+import { send, readJson, limited, countHit, clientIp } from './http.js';
 import { currentUser, createAccount, openSession } from './auth.js';
 import { logEvent } from './audit.js';
 
@@ -195,7 +195,7 @@ async function invite(res, user, body) {
 }
 
 async function accept(req, res, body) {
-  if (limited(`docaccept:${clientIp(req)}`, 10, 60_000)) return send(res, 429, { error: 'rate_limit' });
+  if (countHit(`docaccept:${clientIp(req)}`, 10, 60_000)) return send(res, 429, { error: 'rate_limit' });
   const id = str(body.invite, 60);
   const inv = await get(invKey(id));
   if (!inv) return send(res, 404, { error: 'not_found' });

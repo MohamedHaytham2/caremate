@@ -3,13 +3,15 @@
 // بيتخزن منها الهاش بس على السيرفر.
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { get, set, del } from './store.js';
-import { send, readJson, cookies, setCookie, clearCookie, clientIp, limited, resetLimit } from './http.js';
+import { send, readJson, cookies, setCookie, clearCookie, clientIp, limited, countHit, noteFailure, resetLimit } from './http.js';
 import { purgeAccount } from './purge.js';
 import { logEvent } from './audit.js';
 import { sendMail, mailOn, codeMail } from './mail.js';
 
 const COOKIE = 'cm_session';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+// نافذة قفل تسجيل الدخول بعد الباسورد الغلط
+const LOGIN_WINDOW = 10 * 60 * 1000;
 
 const hashPassword = (password) => {
   const salt = randomBytes(16);
@@ -100,7 +102,12 @@ export async function createAccount({ name, email, password, role = 'patient' })
   const cleanName = String(name || '').trim();
   const cleanEmail = String(email || '').trim();
   if (!validName(cleanName) || !validEmail(cleanEmail) || !validPassword(password)) return { ok: false, status: 400, error: 'invalid_input' };
-  if (await get(emailKey(cleanEmail))) return { ok: false, status: 409, error: 'email_taken' };
+  const takenId = await get(emailKey(cleanEmail));
+  if (takenId) {
+    // فهرس قديم لحساب متمسوح: بيتشال وبنكمل بدل 409 غلط
+    if (await get(`cm:user:${takenId}`)) return { ok: false, status: 409, error: 'email_taken' };
+    await del(emailKey(cleanEmail));
+  }
 
   const id = `u_${randomBytes(9).toString('base64url')}`;
   const user = { id, name: cleanName, email: cleanEmail, emailLower: cleanEmail.toLowerCase(), role, hash: hashPassword(password), createdAt: new Date().toISOString(), sessionEpoch: 0 };
@@ -127,14 +134,17 @@ async function login(req, res, body) {
   if (!email || !password) return bad(res, 400, 'invalid_input');
 
   const key = `login:${clientIp(req)}:${email.toLowerCase()}`;
-  if (limited(key, 8, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
+  if (limited(key, 10, LOGIN_WINDOW)) return bad(res, 429, 'too_many');
 
   const id = validEmail(email) ? await get(emailKey(email)) : null;
   const user = id ? await get(`cm:user:${id}`) : null;
+  // فهرس إيميل بيشاور على حساب مش موجود: بنشيله بدل ما يقفل الإيميل ده للأبد
+  if (id && !user) await del(emailKey(email));
   let ok = false;
   if (user) ok = verifyPassword(password, user.hash);
-  else verifyPassword(password, DUMMY); // نفس تكلفة الوقت لما الحساب مش موجود
-  if (!ok) return bad(res, 401, 'bad_credentials');
+  else verifyPassword(password, DUMMY); // نفس التكلفة لما الحساب مش موجود
+  // المحاولة الغلط بس هي اللي بتتحسب، والقفل مش بيتمدّد بالمحاولات المرفوضة
+  if (!ok) { noteFailure(key, LOGIN_WINDOW); return bad(res, 401, 'bad_credentials'); }
 
   resetLimit(key);
   await indexUser(user.id);
@@ -157,7 +167,7 @@ async function reset(req, res, body) {
   const password = String(body.password || '');
   if (!validEmail(email) || !code || !validPassword(password)) return bad(res, 400, 'invalid_input');
   const key = `reset:${clientIp(req)}`;
-  if (limited(key, 10, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
+  if (countHit(key, 10, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
 
   const id = await get(emailKey(email));
   const user = id ? await get(`cm:user:${id}`) : null;
@@ -209,7 +219,7 @@ export async function handleAuth(req, res) {
     const action = String(body.action || '');
 
     if (action === 'signup') {
-      if (limited(`signup:${clientIp(req)}`, 10, 60 * 60 * 1000)) return bad(res, 429, 'too_many');
+      if (countHit(`signup:${clientIp(req)}`, 10, 60 * 60 * 1000)) return bad(res, 429, 'too_many');
       return await signup(req, res, body);
     }
     if (action === 'login') return await login(req, res, body);
@@ -247,7 +257,11 @@ export async function handleAuth(req, res) {
       if (!validEmail(next)) return bad(res, 400, 'invalid_input');
       const lower = next.toLowerCase();
       if (lower === String(full.emailLower || full.email || '').toLowerCase()) return bad(res, 400, 'same_email');
-      if (await get(emailKey(lower))) return bad(res, 409, 'email_taken');
+      const takenId = await get(emailKey(lower));
+      if (takenId) {
+        if (await get(`cm:user:${takenId}`)) return bad(res, 409, 'email_taken');
+        await del(emailKey(lower));
+      }
       // الفهرس بيتنقل من الإيميل القديم للجديد، والحساب بيتحدّث من غير ما نلمس الجلسة
       await del(emailKey(full.email));
       full.email = next;
@@ -282,7 +296,7 @@ export async function handleAuth(req, res) {
       const user = await currentUser(req);
       if (!user) return bad(res, 401, 'auth');
       if (!mailOn()) return bad(res, 503, 'mail');
-      if (limited(`vmail:${user.id}`, 5, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
+      if (countHit(`vmail:${user.id}`, 5, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
       const full = await get(`cm:user:${user.id}`);
       if (!full) return bad(res, 401, 'auth');
       if (action === 'verify-send') {
@@ -301,7 +315,7 @@ export async function handleAuth(req, res) {
     if (action === 'forgot') {
       const email = String(body.email || '').trim();
       if (!validEmail(email)) return bad(res, 400, 'invalid_input');
-      if (limited(`forgot:${clientIp(req)}`, 6, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
+      if (countHit(`forgot:${clientIp(req)}`, 6, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
       const id = await get(emailKey(email));
       const full = id ? await get(`cm:user:${id}`) : null;
       // نفس الرد سواء الحساب موجود أو لأ، عشان محدش يعرف مين مسجل
@@ -315,7 +329,7 @@ export async function handleAuth(req, res) {
       const code = String(body.code || '');
       const password = String(body.password || '');
       if (!validEmail(email) || !code || !validPassword(password)) return bad(res, 400, 'invalid_input');
-      if (limited(`resetmail:${clientIp(req)}`, 10, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
+      if (countHit(`resetmail:${clientIp(req)}`, 10, 15 * 60 * 1000)) return bad(res, 429, 'too_many');
       const id = await get(emailKey(email));
       const full = id ? await get(`cm:user:${id}`) : null;
       if (!full) return bad(res, 403, 'bad_code');

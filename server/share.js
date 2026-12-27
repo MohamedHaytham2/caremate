@@ -3,7 +3,7 @@
 // النسخة اللي بتتحفظ هي صورة وقت المشاركة، مش الحساب الحقيقي، ومحدش يقدر يعدّل بيانات المريض منها.
 import { randomBytes } from 'node:crypto';
 import { get, set, del } from './store.js';
-import { send, readJson, limited, clientIp } from './http.js';
+import { send, readJson, limited, countHit, clientIp } from './http.js';
 import { currentUser } from './auth.js';
 
 const MAX_SNAPSHOT = 400 * 1024;
@@ -40,7 +40,7 @@ export async function handleShare(req, res) {
       }
       if (req.method === 'POST') {
         if (!alive(doc)) return send(res, 410, { error: doc.revoked ? 'revoked' : 'expired' });
-        if (limited(`share:${clientIp(req)}`, 10, 60_000)) return send(res, 429, { error: 'rate_limit' });
+        if (countHit(`share:${clientIp(req)}`, 10, 60_000)) return send(res, 429, { error: 'rate_limit' });
         const body = await readJson(req, 16 * 1024);
         const text = str(body?.text, MAX_REPLY);
         const doctor = str(body?.doctor, 120);
@@ -64,7 +64,7 @@ export async function handleShare(req, res) {
     }
 
     if (req.method === 'POST') {
-      if (limited(`sharecreate:${user.id}`, 20, 60_000)) return send(res, 429, { error: 'rate_limit' });
+      if (countHit(`sharecreate:${user.id}`, 20, 60_000)) return send(res, 429, { error: 'rate_limit' });
       const body = await readJson(req, MAX_SNAPSHOT);
       const snapshot = body?.snapshot;
       if (!snapshot || typeof snapshot !== 'object') return send(res, 400, { error: 'bad_request' });

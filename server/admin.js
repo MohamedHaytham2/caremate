@@ -2,7 +2,7 @@
 // ومابتقراش أي بيانات صحية ومابتغيّرش أي موافقة. التفعيل بكود مرة واحدة.
 import { createHash } from 'node:crypto';
 import { get, set, del } from './store.js';
-import { send, readJson, limited, clientIp } from './http.js';
+import { send, readJson, limited, countHit, clientIp } from './http.js';
 import { currentUser } from './auth.js';
 import { logEvent } from './audit.js';
 import { purgeAccount } from './purge.js';
@@ -99,7 +99,7 @@ export async function handleAdmin(req, res) {
     const action = String(body.action || '');
 
     if (action === 'activate') {
-      if (limited(`admin:${clientIp(req)}`, 5, 10 * 60_000)) return send(res, 429, { error: 'rate_limit' });
+      if (countHit(`admin:${clientIp(req)}`, 5, 10 * 60_000)) return send(res, 429, { error: 'rate_limit' });
       const code = String(body.code || '').trim();
       const hash = sha(code);
       if (!SETUP_HASHES.includes(hash)) return send(res, 403, { error: 'bad_code' });

@@ -47,14 +47,28 @@ export function clientIp(req) {
   return forwarded || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown';
 }
 
-// حد بسيط في الذاكرة: عدد المحاولات في نافذة زمنية لكل مفتاح
+// حد بسيط في الذاكرة: limited() بيفحص بس من غير ما يسجل حاجة، وcountHit() بيسجل محاولة.
+// الفصل ده مهم في تسجيل الدخول: المحاولة المرفوضة ماينفعش تمدد مدة القفل، وإلا صاحب
+// الحساب اللي بيجرب باسورد غلط كذا مرة يقفل نفسه للأبد حتى لو كتب الباسورد الصح.
 const hits = new Map();
+const recent = (key, now, windowMs) => (hits.get(key) || []).filter((t) => now - t < windowMs);
+
 export function limited(key, max, windowMs) {
+  return recent(key, Date.now(), windowMs).length >= max;
+}
+
+export function countHit(key, max, windowMs) {
   const now = Date.now();
-  const list = (hits.get(key) || []).filter((t) => now - t < windowMs);
+  const list = recent(key, now, windowMs);
   list.push(now);
   hits.set(key, list);
   if (hits.size > 20000) hits.clear();
   return list.length > max;
 }
+
+// محاولة فاشلة (باسورد غلط): بتتسجل، والمحاولات المرفوضة نفسها مش بتتسجل
+export function noteFailure(key, windowMs) {
+  countHit(key, Number.MAX_SAFE_INTEGER, windowMs);
+}
+
 export function resetLimit(key) { hits.delete(key); }

@@ -123,10 +123,11 @@ export async function bootstrap() {
     locked = readBlocked;
     return { state: 'in', user, locked };
   } catch (e) {
-    if (e.code === 'offline') {
+    // خطأ سيرفر مؤقت (أو النت) مش معناه إن الجلسة انتهت: منقفلش على صاحب الحساب
+    if (e.code === 'offline' || e.code === 'server' || e.code === 'store') {
       const cached = JSON.parse(localStorage.getItem('caremate2:user') || 'null');
-      if (cached?.id) return { state: 'in', user: cached, offline: true };
-      return { state: 'out', user: null, offline: true };
+      if (cached?.id) return { state: 'in', user: cached, offline: e.code === 'offline' };
+      return { state: 'out', user: null, offline: e.code === 'offline' };
     }
     localStorage.removeItem('caremate2:user');
     localStorage.removeItem(OWNER);
