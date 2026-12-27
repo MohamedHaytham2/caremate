@@ -22,6 +22,9 @@ export default function Messages({ onBack, say, initial }) {
   const [me, setMe] = useState('');
   const [text, setText] = useState('');
   const secsRef = useRef(0);
+  const streamRef = useRef(null);
+  const startedRef = useRef(0);
+  const [micErr, setMicErr] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
@@ -68,29 +71,48 @@ export default function Messages({ onBack, say, initial }) {
 
   const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 
-  const stopTracks = () => { try { recRef.current?.stream?.getTracks?.().forEach((t) => t.stop()); } catch {} };
+  const stopTracks = () => { try { streamRef.current?.getTracks?.().forEach((t) => t.stop()); } catch {} try { streamRef.current = null; } catch {} };
 
   const startRec = async () => {
+    setMicErr('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setMicErr(tr('This browser cannot record audio, or the page is not on https.', 'المتصفح ده مش بيسجل صوت، أو الصفحة مش على https.'));
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      setMicErr(tr('This browser does not support recording.', 'المتصفح ده مش بيدعم التسجيل.'));
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
-      mr.stream = stream;
+      streamRef.current = stream;
+      const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((t) => { try { return MediaRecorder.isTypeSupported(t); } catch { return false; } });
+      const mr = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
       chunksRef.current = [];
       discardRef.current = false;
       mr.ondataavailable = (e) => { if (e.data && e.data.size) chunksRef.current.push(e.data); };
+      mr.onerror = (e) => { setMicErr(String((e && e.error && e.error.name) || 'recorder error')); setRecording(false); };
       mr.onstop = async () => {
         stopTracks();
-        const duration = secsRef.current;
-        if (discardRef.current || duration < 1) { setRecording(false); return; }
+        const duration = Math.max(1, Math.round((Date.now() - startedRef.current) / 1000));
+        if (discardRef.current) { setRecording(false); return; }
         const blob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' });
+        if (!blob.size) { setMicErr(tr('Nothing was recorded. Try again.', 'مفيش صوت اتسجل. جرب تاني.')); setRecording(false); return; }
         await uploadVoice(blob, duration);
       };
       recRef.current = mr;
+      startedRef.current = Date.now();
       setSecs(0); secsRef.current = 0;
-      mr.start();
+      mr.start(500);
       setRecording(true);
       timerRef.current = setInterval(() => { setSecs((s) => { const n = s + 1; secsRef.current = n; if (n >= 120) { try { recRef.current.stop(); } catch {} } return n; }); }, 1000);
-    } catch { say(tr('Microphone is not available.', 'المايك مش متاح.')); }
+    } catch (e) {
+      const name = (e && e.name) || '';
+      setMicErr(name === 'NotAllowedError' || name === 'SecurityError'
+        ? tr('The microphone is blocked. Allow it from the browser (the lock icon in the address bar), then try again.', 'المايك مرفوض. اسمح به من المتصفح (أيقونة القفل جنب العنوان) وبعدين جرب تاني.')
+        : `${tr('The microphone did not start.', 'المايك ماشتغلش.')} ${name || (e && e.message) || ''}`.trim());
+      say(tr('Microphone is not available.', 'المايك مش متاح.'));
+    }
   };
   const stopRec = () => { clearInterval(timerRef.current); setRecording(false); try { recRef.current.stop(); } catch {} };
   const cancelRec = () => { discardRef.current = true; clearInterval(timerRef.current); setRecording(false); try { recRef.current.stop(); } catch {} };
@@ -206,6 +228,7 @@ export default function Messages({ onBack, say, initial }) {
           </div>
         </div>
         <div className="shrink-0 border-t border-slate-200 bg-white px-3 py-2" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
+          {micErr && <p className="mb-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800" dir="auto">{micErr}</p>}
           {recording ? (
             <div className="flex items-center gap-2">
               <span className="flex items-center gap-1 text-sm font-bold text-red-600"><span className="h-2 w-2 animate-pulse rounded-full bg-red-600" /> {mmss(secs)}</span>
