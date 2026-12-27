@@ -180,7 +180,7 @@ export default function Labs({ list = [], setList, onBack, say }) {
     const isImaging = tab === 'imaging';
     return (
       <div className="pb-10">
-        <Top title={isImaging ? 'Add a scan' : 'Add a result'} onBack={() => { setView('list'); setForm({ date: today() }); }} />
+        <Top title={isImaging ? tr('Add a scan', 'ضيف أشعة') : tr('Add a result', 'ضيف نتيجة تحليل')} onBack={() => { setView('list'); setForm({ date: today() }); }} />
         <form onSubmit={save} className="px-5 space-y-3 md:max-w-lg md:mx-auto">
           <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3">
             <label className="block">
@@ -206,7 +206,7 @@ export default function Labs({ list = [], setList, onBack, say }) {
             )}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Date" type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
-              <Field label={isImaging ? 'Hospital or centre' : 'Lab'} value={form.place || ''} onChange={(e) => setForm((f) => ({ ...f, place: e.target.value }))} />
+              <Field label={isImaging ? tr('Hospital or centre', 'المستشفى أو المركز') : tr('Lab', 'المعمل')} value={form.place || ''} onChange={(e) => setForm((f) => ({ ...f, place: e.target.value }))} />
             </div>
             <Area label="Notes (optional)" value={form.notes || ''} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
             <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700">

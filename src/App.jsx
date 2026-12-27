@@ -908,7 +908,7 @@ export default function App({ session }) {
         </div>
         <div className="px-5 mt-4 space-y-2">
           <button onClick={() => go('scan')} className="w-full rounded-xl border border-teal-600 py-3 font-semibold text-teal-700 flex items-center justify-center gap-2"><ScanLine className="w-5 h-5" /> {tr('Scan a medicine box', 'امسح علبة دوا')}</button>
-          <button onClick={() => go('addMed')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Bell className="w-5 h-5" /> {tr("Add Reminder")}</button>
+          <button onClick={() => go('addMed')} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}><Bell className="w-5 h-5" /> {tr('Add a medicine reminder', 'ضيف دوا وتذكيره')}</button>
         </div>
       </div>
     );
@@ -1216,7 +1216,7 @@ export default function App({ session }) {
                 <div className="rounded-xl bg-white p-4 shadow-sm">
                   <p className="text-sm text-slate-600">{tr('Email (your login)', 'الإيميل (بيانات الدخول)')}</p>
                   <p dir="ltr" className="mt-1 break-all text-teal-700">{user?.email}</p>
-                  <p className="mt-2 text-xs text-slate-500">{tr('The email cannot be changed from here yet.', 'الإيميل مش بيتغير من هنا لسه.')}</p>
+                  <p className="mt-2 text-xs text-slate-500">{tr('To change the login email, use Settings.', 'لتغيير إيميل الدخول، استخدم الإعدادات.')}</p>
                 </div>
               )}
               {fields.map(([k, l]) => <Field key={k} label={l} value={f[k] || ''} onChange={(e) => setForm({ ...f, [k]: e.target.value })} />)}
