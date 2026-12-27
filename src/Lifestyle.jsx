@@ -58,7 +58,7 @@ export default function Lifestyle({ life = {}, setLife, goals = {}, setGoals, ch
 
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="flex items-center gap-2 font-semibold text-slate-800"><Droplet className="w-4 h-4 text-sky-500" /> {tr('Water', 'المياه')}</p>
-          <p className="mt-1 text-2xl font-bold text-slate-800">{(num(d.water) || 0)} <span className="text-sm font-normal text-slate-500">/ {g.water} ml</span></p>
+          <p className="mt-1 text-2xl font-bold text-slate-800" dir="ltr">{(num(d.water) || 0)} <span className="text-sm font-normal text-slate-500">/ {g.water} ml</span></p>
           <Bar pct={waterPct} color="#0ea5e9" />
           <div className="mt-2 flex gap-2">
             {[250, 500, 750].map((ml) => (
@@ -73,7 +73,7 @@ export default function Lifestyle({ life = {}, setLife, goals = {}, setGoals, ch
             <p className="flex items-center gap-2 font-semibold text-slate-800"><BedDouble className="w-4 h-4 text-indigo-500" /> {tr('Sleep', 'النوم')}</p>
             <p className="mt-1 text-xs text-slate-500">{tr('Saved with the daily check-in, so it shows in your journey too.', 'بيتحفظ مع تسجيل اليوم، فبيظهر في رحلتك كمان.')}</p>
             <div className="mt-2 flex items-center gap-2">
-              <input type="number" step="0.5" min="0" max="24" dir="ltr" value={check.sleep || ''} onChange={(e) => setCheckins({ ...checkins, [day]: { ...check, sleep: e.target.value } })} className="w-24 rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-teal-500" />
+              <input type="number" step="0.5" min="0" max="24" dir="ltr" value={check.sleep === '' || check.sleep == null ? '' : roundNum(check.sleep, 1)} onChange={(e) => setCheckins({ ...checkins, [day]: { ...check, sleep: e.target.value === '' ? '' : Math.min(24, Number(e.target.value)) } })} className="w-24 rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-teal-500" />
               <span className="text-sm text-slate-500">{tr('hours', 'ساعة')}</span>
               {num(check.sleep) >= g.sleep && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700">{tr('Goal met', 'الهدف اتحقق')}</span>}
             </div>
@@ -109,9 +109,9 @@ export default function Lifestyle({ life = {}, setLife, goals = {}, setGoals, ch
               <Field label="Active minutes" type="number" inputMode="numeric" value={d.activity ?? ''} onChange={(e) => set({ activity: e.target.value })} />
             </div>
             <div className="mt-2 space-y-1 text-xs text-slate-500">
-              <p>{tr('Steps', 'خطوات')}: {(num(d.steps) || 0)} / {g.steps}</p>
+              <p>{tr('Steps', 'خطوات')}: <span dir="ltr">{(num(d.steps) || 0)} / {g.steps}</span></p>
               <Bar pct={stepsPct} color="#f97316" />
-              <p className="pt-1">{tr('Active minutes', 'دقايق نشاط')}: {(num(d.activity) || 0)} / {g.activity}</p>
+              <p className="pt-1">{tr('Active minutes', 'دقايق نشاط')}: <span dir="ltr">{(num(d.activity) || 0)} / {g.activity}</span></p>
               <Bar pct={actPct} color="#0d9488" />
             </div>
           </div>
