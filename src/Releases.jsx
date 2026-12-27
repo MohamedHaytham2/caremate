@@ -4,9 +4,21 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.15';
+export const VERSION = '1.16';
 
 export const RELEASES = [
+  {
+    v: '1.16',
+    date: '2026-12-27',
+    title: ['Voice messages, a composer that stays at the bottom, and a real conversation browser for the owner', 'رسائل صوتية، وصندوق الكتابة بيفضل تحت، ومتصفح محادثات حقيقي لصاحب التطبيق'],
+    items: [
+      ['A mic button in the chat: tap to record, you see the seconds running and can cancel, then send; the message arrives as a voice note with a play button and its length, in direct chats and in groups', 'زرار مايك في المحادثة: دوس تسجل، وتشوف الثواني وهي ماشية وتقدر تلغي، وبعدها تبعت؛ والرسالة بتوصل صوتية بزرار تشغيل ومدتها، في المحادثات الفردية والجروبات'],
+      ['Voice notes are stored on the server with the message, capped at two minutes, and only the people in that conversation can play them', 'الرسائل الصوتية بتتحفظ على السيرفر مع الرسالة، بحد أقصى دقيقتين، واللي في المحادثة بس هما اللي يقدروا يشغلوها'],
+      ['The writing box is now a bar fixed at the bottom of the screen, with the messages scrolling above it, so it sits right above the keyboard instead of floating in the middle', 'صندوق الكتابة بقى شريط ثابت تحت الشاشة، والرسائل بتتحرك فوقه، فبيقعد فوق الكيبورد على طول بدل ما يطفو في النص'],
+      ['In the owner dashboard, messages became a conversation browser: a searchable, filterable list of every conversation and group with the last message and who sent it, and opening one shows a clean chat thread', 'في لوحة صاحب التطبيق، الرسائل بقت متصفح محادثات: قائمة قابلة للبحث والتصفية لكل محادثة وجروب مع آخر رسالة ومين بعتها، ولما تفتح واحدة بتشوف محادثة مرتبة'],
+      ['Suspend sits in the conversation header, deleting a message sits on the message itself, and a dot marks a conversation the owner has not opened yet', 'الإيقاف بقى في رأس المحادثة، ومسح الرسالة على الرسالة نفسها، ونقطة بتعلّم المحادثة اللي صاحب التطبيق مفتحهاش لسه'],
+    ],
+  },
   {
     v: '1.15',
     date: '2026-12-27',
