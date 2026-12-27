@@ -971,7 +971,7 @@ export default function App({ session }) {
   if (screen === 'security') body = <Security onBack={back} say={say} />;
   if (screen === 'import') body = <ImportReadings onImport={importReadings} onBack={back} say={say} />;
   if (screen === 'admin') body = <Admin onBack={back} say={say} />;
-  if (screen === 'messages') body = <Messages initial={msgTarget} onBack={back} say={say} />;
+  if (screen === 'messages') body = <Messages initial={msgTarget} onBack={back} say={say} meId={user?.id || session?.user?.id} />;
 
   if (screen === 'doctor') body = (
     <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={back} onAccess={() => go('doctorAccess')} say={say} />

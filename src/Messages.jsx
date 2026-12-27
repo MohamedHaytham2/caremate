@@ -7,7 +7,7 @@ import { directory, recentContacts, myConversations, myGroups, threadWith, sendT
 
 const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
-export default function Messages({ onBack, say, initial }) {
+export default function Messages({ onBack, say, initial, meId }) {
   const [view, setView] = useState('list');
   const [rows, setRows] = useState([]);
   const [dir, setDir] = useState([]);
@@ -19,7 +19,7 @@ export default function Messages({ onBack, say, initial }) {
   const [open, setOpen] = useState(null); // {kind:'dm'|'group', id, name}
   const [msgs, setMsgs] = useState([]);
   const [meta, setMeta] = useState(null); // group info
-  const [me, setMe] = useState('');
+  const [me, setMe] = useState(meId || '');
   const [text, setText] = useState('');
   const secsRef = useRef(0);
   const streamRef = useRef(null);
@@ -51,7 +51,7 @@ export default function Messages({ onBack, say, initial }) {
     setOpen(item); setView('thread'); setMsgs([]); setMeta(null);
     try {
       const d = item.kind === 'group' ? await groupThread(item.id) : await threadWith(item.id);
-      setMsgs([...(d.messages || [])].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')))); setMe(d.me || ''); if (d.group) setMeta(d.group);
+      setMsgs([...(d.messages || [])].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')))); setMe(meId || d.me || ''); if (d.group) setMeta(d.group);
       if (item.kind !== 'group' && (!item.name || !item.email)) {
         const other = Object.values(d.people || {}).find((u) => u.id !== d.me) || {};
         setOpen({ ...item, name: other.name || '', email: other.email || '' });
@@ -214,17 +214,18 @@ export default function Messages({ onBack, say, initial }) {
           <div className="space-y-2">
             {msgs.length === 0 && <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm">{tr('No messages yet. Say hello.', 'مفيش رسائل لسه. ابدأ الكلام.')}</p>}
             {msgs.map((m, idx) => {
-              const mine = m.from === me;
+              // مين صاحب الرسالة: مقارنة معرّف الحساب الداخل على الجهاز ده، مش الاسم ولا الإيميل
+              const mine = !!m.from && m.from === (meId || me);
               const sender = open.kind === 'group' ? ((meta?.members || []).find((x) => x.id === m.from) || {}) : {};
               const day = m.at ? new Date(m.at).toDateString() : '';
               const prevDay = idx > 0 && msgs[idx - 1].at ? new Date(msgs[idx - 1].at).toDateString() : '';
-              const readByOther = (m.readBy || []).some((x) => x !== me);
+              const readByOther = (m.readBy || []).some((x) => x !== (meId || me));
               return (
                 <React.Fragment key={m.id}>
                 {day !== prevDay && <p className="my-2 text-center text-[11px] font-semibold text-slate-400">{new Date(m.at).toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' })}</p>}
                 <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[82%] rounded-2xl px-3 py-2 shadow-sm ${mine ? 'bg-teal-600 text-white' : 'bg-white text-slate-800'}`}>
-                    {open.kind === 'group' && !mine && <p className="text-[10px] font-bold text-teal-700" dir="auto">{sender.name || sender.email || ''}</p>}
+                    {!mine && <p className="text-[10px] font-bold text-slate-500" dir="auto">{open.kind === 'group' ? (sender.name || sender.email || '') : (open.name || open.email || '')}</p>}
                     {m.audio && (
                       <div className="flex items-center gap-2">
                         <audio controls preload="none" src={`/api/messages?audio=${m.audio.id}`} className="h-9 w-52 max-w-full" />
