@@ -106,7 +106,8 @@ function rowText(item) {
   // readings saved before this change carry only a full timestamp (at), no date
   const head = [fmtDate(item.date || (item.at ? String(item.at).slice(0, 10) : '')), item.time].filter(Boolean).join(' ');
   const rest = ORDER.filter((k) => !['date', 'time'].includes(k))
-    .map((k) => item[k])
+    // القيمة المخزنة زي Daily/Weekly بتتعرض بلغة الواجهة
+    .map((k) => (k === 'freq' && typeof item[k] === 'string' ? tr(item[k]) : item[k]))
     .filter((v) => v !== undefined && v !== null && v !== '' && typeof v !== 'object')
     .join(' · ');
   return [head, rest].filter(Boolean).join(' · ');

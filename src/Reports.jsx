@@ -160,7 +160,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
             <div className="text-end text-xs text-slate-600">
               <p className="text-sm font-semibold text-slate-900" dir="auto">{user?.name || '—'}</p>
               {user?.email && <p dir="ltr">{user.email}</p>}
-              <p>{tr('Generated', 'اتعمل')}: {today()}</p>
+              <p>{tr('Generated', 'اتعمل')}: {fmtDate(today())}</p>
             </div>
           </div>
 
@@ -200,7 +200,7 @@ export default function Reports({ user, profile, meds = [], vitals = {}, symptom
             {vitalSections.some((v) => v.inside.length > 0) && (
               <div className="mt-2 text-xs text-slate-700">
                 {vitalSections.filter((v) => v.inside.length).map((v) => (
-                  <p key={v.en} className="mb-0.5"><span className="font-semibold">{tr(v.en, v.ar)}: </span>{v.inside.map((x) => `${x.date} ${x.v}`).join(' · ')}</p>
+                  <p key={v.en} className="mb-0.5"><span className="font-semibold">{tr(v.en, v.ar)}: </span>{v.inside.map((x) => `${fmtDate(x.date)} ${x.v}`).join(' · ')}</p>
                 ))}
               </div>
             )}
