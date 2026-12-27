@@ -16,6 +16,20 @@ const iso = () => new Date().toISOString();
 const pairOf = (a, b) => [String(a), String(b)].sort().join('|');
 const threadKey = (pair) => `cm:dm:${pair}`;
 const INDEX = 'cm:dm:index';
+const GINDEX = 'cm:grp:index';
+const grpKey = (id) => `cm:grp:${id}`;
+const newId = (p) => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+async function readGroup(id) {
+  const g = await get(grpKey(id));
+  return g && Array.isArray(g.members) ? g : null;
+}
+async function saveGroup(g) {
+  await set(grpKey(g.id), { ...g, updatedAt: Date.now() });
+  const idx = (await get(GINDEX)) || [];
+  if (!idx.includes(g.id)) await set(GINDEX, [...idx, g.id].slice(-1000));
+}
+const groupUnread = (g, me) => (g.messages || []).filter((m) => m.from !== me && !(m.readBy || []).includes(me)).length;
 
 async function accounts() {
   const ids = (await get('cm:users')) || [];
@@ -48,6 +62,39 @@ export async function handleMessages(req, res) {
     const q = url.searchParams;
 
     if (req.method === 'GET') {
+      // مجموعاتي أنا
+      if (q.get('groups')) {
+        const idx = (await get(GINDEX)) || [];
+        const rows = [];
+        for (const gid of idx) {
+          const g = await readGroup(gid);
+          if (!g || !g.members.includes(user.id)) continue;
+          const last = g.messages[g.messages.length - 1];
+          const lastFrom = last ? await get(`cm:user:${last.from}`) : null;
+          rows.push({ id: g.id, name: g.name, owner: g.owner === user.id, members: g.members.length, last: last ? { text: last.text.slice(0, 120), at: last.at, from: last.from, fromName: String(lastFrom?.name || lastFrom?.email || ''), mine: last.from === user.id } : null, unread: groupUnread(g, user.id) });
+        }
+        rows.sort((a, b) => String(b.last?.at || '').localeCompare(String(a.last?.at || '')));
+        return send(res, 200, { groups: rows });
+      }
+
+      // مجموعة واحدة: للأعضاء أو المسؤول بس
+      if (q.get('group')) {
+        const g = await readGroup(str(q.get('group'), 60));
+        if (!g) return send(res, 404, { error: 'not_found' });
+        const isMember = g.members.includes(user.id);
+        if (!isMember && !admin) return send(res, 403, { error: 'forbidden' });
+        const members = [];
+        for (const id of g.members) { const u = await get(`cm:user:${id}`); if (u) members.push(brief(u)); }
+        if (q.get('peek')) return send(res, 200, { group: { id: g.id, name: g.name, owner: g.owner, members }, messages: g.messages, unread: groupUnread(g, user.id), me: user.id, admin });
+        let changed = false;
+        g.messages = g.messages.map((m) => {
+          if (m.from !== user.id && !(m.readBy || []).includes(user.id)) { changed = true; return { ...m, readBy: [...(m.readBy || []), user.id] }; }
+          return m;
+        });
+        if (changed) await set(grpKey(g.id), { ...g, updatedAt: Date.now() });
+        return send(res, 200, { group: { id: g.id, name: g.name, owner: g.owner, members }, messages: g.messages, me: user.id, admin });
+      }
+
       // دليل الحسابات: الاسم والإيميل بس، ومحدش يشوف نفسه
       if (q.get('dir')) {
         const term = str(q.get('q'), 60).toLowerCase();
@@ -91,7 +138,19 @@ export async function handleMessages(req, res) {
           rows.push({ pair, a: ua ? brief(ua) : { id: a }, b: ub ? brief(ub) : { id: b }, last: { text: last.text.slice(0, 120), at: last.at, from: last.from }, count: t.messages.length, unreadA: unreadFor(t, a), unreadB: unreadFor(t, b) });
         }
         rows.sort((x, y) => String(y.last.at).localeCompare(String(x.last.at)));
-        return send(res, 200, { admin: true, conversations: rows, accounts: (await accounts()).map(brief) });
+        // كل المجموعات كمان، بنفس الشكل
+        const gidx = (await get(GINDEX)) || [];
+        const groups = [];
+        for (const gid of gidx) {
+          const g = await readGroup(gid);
+          if (!g) continue;
+          const members = [];
+          for (const id of g.members) { const u = await get(`cm:user:${id}`); if (u) members.push(brief(u)); }
+          const last = g.messages[g.messages.length - 1];
+          groups.push({ id: g.id, name: g.name, owner: g.owner, members, last: last ? { text: last.text.slice(0, 120), at: last.at, from: last.from } : null, count: g.messages.length });
+        }
+        groups.sort((x, y) => String(y.last?.at || '').localeCompare(String(x.last?.at || '')));
+        return send(res, 200, { admin: true, conversations: rows, groups, accounts: (await accounts()).map(brief) });
       }
 
       // خيط واحد: بالحساب التاني، أو المسؤول بالـ pair
@@ -131,9 +190,100 @@ export async function handleMessages(req, res) {
     const body = await readJson(req, 8 * 1024);
     const action = str(body.action, 40) || 'send';
 
+    // إجراءات المجموعات
+    if (action === 'group-create') {
+      const name = str(body.name, 60);
+      const list = Array.isArray(body.members) ? body.members.map((x) => str(x, 60)).filter(Boolean).filter((x) => x !== user.id) : [];
+      const uniq = [...new Set(list)];
+      if (!name || uniq.length < 2) return send(res, 400, { error: 'invalid_input' });
+      const me = await get(`cm:user:${user.id}`);
+      if (me && me.suspended) return send(res, 403, { error: 'suspended' });
+      const members = [user.id];
+      for (const id of uniq) {
+        const u = await get(`cm:user:${id}`);
+        if (!u || u.suspended) continue;
+        members.push(id);
+      }
+      if (members.length < 3) return send(res, 400, { error: 'invalid_input' });
+      const g = { id: newId('g'), name, owner: user.id, members, createdAt: iso(), messages: [] };
+      await saveGroup(g);
+      for (const id of members) await logEvent(id, 'group.create', { group: g.id, name });
+      return send(res, 201, { group: { id: g.id, name: g.name, owner: g.owner, members } });
+    }
+
+    if (action === 'group-send') {
+      const g = await readGroup(str(body.group, 60));
+      if (!g) return send(res, 404, { error: 'not_found' });
+      if (!g.members.includes(user.id)) return send(res, 403, { error: 'forbidden' });
+      const me = await get(`cm:user:${user.id}`);
+      if (me && me.suspended) return send(res, 403, { error: 'suspended' });
+      const text = str(body.text);
+      if (!text) return send(res, 400, { error: 'invalid_input' });
+      if (limited(`grp:${user.id}`, 30, 60_000)) return send(res, 429, { error: 'too_many' });
+      const msg = { id: newId('m'), from: user.id, text, at: iso(), readBy: [user.id] };
+      g.messages = [...g.messages, msg];
+      await saveGroup(g);
+      await logEvent(user.id, 'message.sent', { group: g.name.slice(0, 40), id: msg.id });
+      for (const id of g.members) {
+        if (id === user.id) continue;
+        await logEvent(id, 'message.received', { group: g.name.slice(0, 40), id: msg.id });
+        await notifyUser(id, { title: g.name.slice(0, 40), body: `${me?.name ? me.name + ': ' : ''}${text.slice(0, 110)}`, tag: `grp-${g.id}`, url: '/?messages=1' }).catch(() => {});
+      }
+      return send(res, 201, { message: msg });
+    }
+
+    if (action === 'group-leave') {
+      const g = await readGroup(str(body.group, 60));
+      if (!g) return send(res, 404, { error: 'not_found' });
+      if (!g.members.includes(user.id)) return send(res, 403, { error: 'forbidden' });
+      g.members = g.members.filter((x) => x !== user.id);
+      if (g.members.length === 0) {
+        await set(grpKey(g.id), { ...g, members: [], messages: [], deleted: true, updatedAt: Date.now() });
+        const idx = (await get(GINDEX)) || [];
+        await set(GINDEX, idx.filter((x) => x !== g.id));
+      } else {
+        if (g.owner === user.id) g.owner = g.members[0];
+        await saveGroup(g);
+      }
+      await logEvent(user.id, 'group.leave', { group: g.name.slice(0, 40) });
+      return send(res, 200, { left: true });
+    }
+
+    if (action === 'group-add' || action === 'group-remove') {
+      const g = await readGroup(str(body.group, 60));
+      if (!g) return send(res, 404, { error: 'not_found' });
+      if (g.owner !== user.id) return send(res, 403, { error: 'forbidden' });
+      const target = str(body.id, 60);
+      const u = await get(`cm:user:${target}`);
+      if (!target || !u) return send(res, 404, { error: 'not_found' });
+      if (action === 'group-add') {
+        if (u.suspended) return send(res, 403, { error: 'suspended' });
+        if (!g.members.includes(target)) g.members = [...g.members, target];
+      } else {
+        if (target === g.owner) return send(res, 400, { error: 'invalid_input' });
+        g.members = g.members.filter((x) => x !== target);
+      }
+      await saveGroup(g);
+      await logEvent(target, action === 'group-add' ? 'group.added' : 'group.removed', { group: g.name.slice(0, 40), by: String(user.email || '') });
+      await logEvent(user.id, action === 'group-add' ? 'group.add' : 'group.remove', { group: g.name.slice(0, 40), target: String(u.email || '') });
+      return send(res, 200, { group: { id: g.id, name: g.name, owner: g.owner, members: g.members } });
+    }
+
     // إجراءات المسؤول
     if (action === 'delete-message' || action === 'suspend' || action === 'unsuspend') {
       if (!admin) return send(res, 403, { error: 'forbidden' });
+      if (action === 'delete-message' && str(body.group, 60)) {
+        const g = await readGroup(str(body.group, 60));
+        if (!g) return send(res, 404, { error: 'not_found' });
+        const msgId = str(body.id, 80);
+        const gone = g.messages.find((m) => m.id === msgId);
+        if (!gone) return send(res, 404, { error: 'not_found' });
+        g.messages = g.messages.filter((m) => m.id !== msgId);
+        await saveGroup(g);
+        for (const id of g.members) await logEvent(id, 'admin.message_delete', { group: g.name.slice(0, 40), id: msgId, by: user.email });
+        await logEvent(user.id, 'admin.message_delete', { group: g.name.slice(0, 40), id: msgId });
+        return send(res, 200, { deleted: msgId });
+      }
       if (action === 'delete-message') {
         const pair = str(body.pair, 120);
         const msgId = str(body.id, 80);

@@ -1,53 +1,121 @@
-// رسائل بين الحسابات: اختار حساب وابعت له، وشوف الخيوط اللي انت طرف فيها بس
+// رسائل بين الحسابات ومجموعات: أي حساب يبعت لأي حساب، ويعمل جروب مع كذا حساب
 import { tr, LANG } from './i18n.js';
 import React, { useEffect, useState } from 'react';
-import { MessageSquare, Send, Search, ChevronLeft, Plus, User } from 'lucide-react';
+import { MessageSquare, Send, Search, ChevronLeft, Plus, User, Users, LogOut, X, Check } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
-import { directory, myConversations, threadWith, sendTo } from './messages.js';
+import { directory, myConversations, myGroups, threadWith, sendTo, groupThread, createGroup, groupSend, groupLeave, groupAdd, groupRemove } from './messages.js';
 
 const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
 export default function Messages({ onBack, say }) {
-  const [view, setView] = useState('list'); // list | new | thread
+  const [view, setView] = useState('list');
   const [rows, setRows] = useState([]);
   const [dir, setDir] = useState([]);
   const [q, setQ] = useState('');
-  const [peer, setPeer] = useState(null);
+  const [tab, setTab] = useState('direct'); // direct | group
+  const [picked, setPicked] = useState([]);
+  const [gname, setGname] = useState('');
+  const [open, setOpen] = useState(null); // {kind:'dm'|'group', id, name}
   const [msgs, setMsgs] = useState([]);
+  const [meta, setMeta] = useState(null); // group info
   const [me, setMe] = useState('');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const loadList = async () => { try { setRows((await myConversations()).conversations || []); } catch { say(tr('Could not load your messages.', 'مقدرتش أجيب رسائلك.')); } };
-  const loadDir = async (term) => { try { setDir((await directory(term)).accounts || []); } catch {} };
-  const openThread = async (person) => {
-    setPeer(person); setView('thread'); setMsgs([]);
-    try { const d = await threadWith(person.id); setMsgs(d.messages || []); setMe(d.me || ''); } catch (e) { say(e.code === 'forbidden' ? tr('You are not part of this conversation.', 'انت مش طرف في المحادثة دي.') : tr('Could not open the conversation.', 'مقدرتش أفتح المحادثة.')); }
+  const load = async () => {
+    try {
+      const [dm, gr] = await Promise.all([myConversations(), myGroups()]);
+      const list = [
+        ...(dm.conversations || []).map((c) => ({ kind: 'dm', id: c.with.id, name: c.with.name || c.with.email, email: c.with.email, last: c.last, unread: c.unread })),
+        ...(gr.groups || []).filter((g) => g.last).map((g) => ({ kind: 'group', id: g.id, name: g.name, members: g.members, owner: g.owner, last: g.last, unread: g.unread })),
+      ];
+      list.sort((a, b) => String(b.last?.at || '').localeCompare(String(a.last?.at || '')));
+      setRows(list);
+    } catch { say(tr('Could not load your messages.', 'مقدرتش أجيب رسائلك.')); }
   };
-  useEffect(() => { loadList(); }, []);
+  const loadDir = async (term) => { try { setDir((await directory(term)).accounts || []); } catch {} };
+  useEffect(() => { load(); }, []);
+
+  const openThread = async (item) => {
+    setOpen(item); setView('thread'); setMsgs([]); setMeta(null);
+    try {
+      const d = item.kind === 'group' ? await groupThread(item.id) : await threadWith(item.id);
+      setMsgs(d.messages || []); setMe(d.me || ''); if (d.group) setMeta(d.group);
+    } catch (e) { say(e.code === 'forbidden' ? tr('You are not part of this conversation.', 'انت مش طرف في المحادثة دي.') : tr('Could not open it.', 'مقدرتش أفتحها.')); }
+  };
 
   const send = async () => {
     const t = text.trim();
-    if (!t || !peer) return;
+    if (!t || !open) return;
     setBusy(true);
-    try { await sendTo(peer.id, t); setText(''); const d = await threadWith(peer.id); setMsgs(d.messages || []); }
-    catch (e) { say(e.code === 'suspended' ? tr('Messaging is blocked on one of these accounts.', 'المراسلة موقوفة على واحد من الحسابين.') : tr('Could not send.', 'مقدرتش أبعت.')); }
+    try {
+      if (open.kind === 'group') await groupSend(open.id, t); else await sendTo(open.id, t);
+      setText('');
+      const d = open.kind === 'group' ? await groupThread(open.id) : await threadWith(open.id);
+      setMsgs(d.messages || []); if (d.group) setMeta(d.group);
+    } catch (e) { say(e.code === 'suspended' ? tr('Messaging is blocked on this account.', 'المراسلة موقوفة على الحساب ده.') : tr('Could not send.', 'مقدرتش أبعت.')); }
     setBusy(false);
   };
 
-  if (view === 'thread') {
+  const makeGroup = async () => {
+    const name = gname.trim();
+    if (!name || picked.length < 2) return;
+    setBusy(true);
+    try { const d = await createGroup(name, picked); setGname(''); setPicked([]); await load(); setView('list'); say(tr('Group created.', 'الجروب اتعمل.')); openThread({ kind: 'group', id: d.group.id, name: d.group.name }); }
+    catch (e) { say(tr('Could not create the group. Pick at least two accounts.', 'مقدرتش أعمل الجروب. اختار حسابين على الأقل.')); }
+    setBusy(false);
+  };
+
+  const leave = async () => {
+    if (!open || open.kind !== 'group') return;
+    setBusy(true);
+    try { await groupLeave(open.id); setView('list'); setOpen(null); await load(); say(tr('You left the group.', 'خرجت من الجروب.')); }
+    catch { say(tr('Could not leave.', 'مقدرتش أخرج.')); }
+    setBusy(false);
+  };
+  const addMember = async (id) => {
+    if (!open) return;
+    try { await groupAdd(open.id, id); const d = await groupThread(open.id); setMeta(d.group); await load(); } catch { say(tr('Could not add.', 'مقدرتش أضيف.')); }
+  };
+  const removeMember = async (id) => {
+    if (!open) return;
+    try { await groupRemove(open.id, id); const d = await groupThread(open.id); setMeta(d.group); await load(); } catch { say(tr('Could not remove.', 'مقدرتش أشيل.')); }
+  };
+
+  if (view === 'thread' && open) {
+    const isOwner = meta?.owner === me;
     return (
       <div className="pb-28">
-        <Top title={peer?.name || peer?.email || tr('Conversation', 'محادثة')} onBack={() => { setView('list'); setPeer(null); loadList(); }} />
+        <Top title={open.kind === 'group' ? open.name : (open.name || tr('Conversation', 'محادثة'))} onBack={() => { setView('list'); setOpen(null); load(); }} />
         <div className="px-5">
-          <p dir="ltr" className="mb-2 text-xs text-slate-500">{peer?.email}</p>
+          {open.kind === 'group' ? (
+            <div className="mb-2 rounded-2xl bg-white p-3 shadow-sm">
+              <p className="flex items-center gap-2 text-xs font-semibold text-slate-600"><Users className="h-3.5 w-3.5 text-teal-600" /> {meta?.members?.length || 0} {tr('members', 'عضو')}</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {(meta?.members || []).map((m) => (
+                  <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700">
+                    <span dir="auto">{m.name || m.email}</span>
+                    {isOwner && m.id !== me && <button onClick={() => removeMember(m.id)} aria-label={tr('Remove', 'شيل')} className="text-slate-400"><X className="h-3 w-3" /></button>}
+                  </span>
+                ))}
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <button onClick={leave} className="flex items-center gap-1 rounded-full border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-600"><LogOut className="h-3 w-3" /> {tr('Leave group', 'اخرج من الجروب')}</button>
+                {isOwner && <button onClick={() => { setView('addmember'); loadDir(''); }} className="flex items-center gap-1 rounded-full border border-teal-600 px-2 py-1 text-[11px] font-semibold text-teal-700"><Plus className="h-3 w-3" /> {tr('Add member', 'ضيف عضو')}</button>}
+              </div>
+            </div>
+          ) : (
+            <p dir="ltr" className="mb-2 text-xs text-slate-500">{open.email}</p>
+          )}
           <div className="space-y-2">
             {msgs.length === 0 && <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm">{tr('No messages yet. Say hello.', 'مفيش رسائل لسه. ابدأ الكلام.')}</p>}
             {msgs.map((m) => {
               const mine = m.from === me;
+              const sender = open.kind === 'group' ? ((meta?.members || []).find((x) => x.id === m.from) || {}) : {};
               return (
                 <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[80%] rounded-2xl px-3 py-2 shadow-sm ${mine ? 'bg-teal-600 text-white' : 'bg-white text-slate-800'}`}>
+                    {open.kind === 'group' && !mine && <p className="text-[10px] font-bold text-teal-700" dir="auto">{sender.name || sender.email || ''}</p>}
                     <p dir="auto" className="whitespace-pre-wrap text-sm">{m.text}</p>
                     <p className={`mt-1 text-[10px] ${mine ? 'text-teal-100' : 'text-slate-400'}`}>{when(m.at)}</p>
                   </div>
@@ -64,26 +132,63 @@ export default function Messages({ onBack, say }) {
     );
   }
 
-  if (view === 'new') {
+  if (view === 'addmember') {
     return (
       <div className="pb-28">
-        <Top title={tr('New message', 'رسالة جديدة')} onBack={() => setView('list')} />
+        <Top title={tr('Add member', 'ضيف عضو')} onBack={() => setView('thread')} />
         <div className="space-y-3 px-5">
           <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-sm">
             <Search className="h-4 w-4 text-slate-400" />
             <input value={q} onChange={(e) => { setQ(e.target.value); loadDir(e.target.value); }} placeholder={tr('Search by name or email', 'دوّر بالاسم أو الإيميل')} dir="auto" className="w-full text-sm outline-none" />
           </div>
           <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
-            {dir.length === 0 && <p className="p-4 text-center text-sm text-slate-400">{tr('No accounts match.', 'مفيش حساب بالاسم ده.')}</p>}
-            {dir.map((u) => (
-              <button key={u.id} onClick={() => openThread(u)} className="flex w-full items-center gap-3 p-3 text-start">
+            {dir.filter((u) => !(meta?.members || []).some((m) => m.id === u.id)).map((u) => (
+              <button key={u.id} onClick={async () => { await addMember(u.id); say(tr('Added.', 'اتضاف.')); }} className="flex w-full items-center gap-3 p-3 text-start">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700"><User className="h-4 w-4" /></span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-slate-800" dir="auto">{u.name || tr('Account', 'حساب')}</span>
-                  <span dir="ltr" className="block truncate text-xs text-slate-500">{u.email}</span>
-                </span>
+                <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800" dir="auto">{u.name || u.email}</span><span dir="ltr" className="block truncate text-xs text-slate-500">{u.email}</span></span>
               </button>
             ))}
+            {dir.length === 0 && <p className="p-4 text-center text-sm text-slate-400">{tr('No accounts match.', 'مفيش حساب بالاسم ده.')}</p>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (view === 'new') {
+    return (
+      <div className="pb-28">
+        <Top title={tr('New message', 'رسالة جديدة')} onBack={() => { setView('list'); setPicked([]); setGname(''); }} />
+        <div className="space-y-3 px-5">
+          <div className="grid grid-cols-2 gap-2">
+            {[['direct', tr('One account', 'حساب واحد')], ['group', tr('Group', 'جروب')]].map(([k, l]) => (
+              <button key={k} onClick={() => setTab(k)} className={`rounded-xl py-2.5 text-sm font-semibold ${tab === k ? TEAL : 'bg-white text-slate-600 shadow-sm'}`}>{l}</button>
+            ))}
+          </div>
+          {tab === 'group' && (
+            <div className="rounded-2xl bg-white p-3 shadow-sm">
+              <label className="text-xs font-semibold text-slate-500">{tr('Group name', 'اسم الجروب')}</label>
+              <input value={gname} onChange={(e) => setGname(e.target.value)} placeholder={tr('Family, work team…', 'العيلة، فريق الشغل…')} dir="auto" className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 text-sm outline-none focus:border-teal-500" />
+              <p className="mt-2 text-[11px] text-slate-400">{tr('Pick two accounts or more, then create the group.', 'اختار حسابين أو أكتر وبعدها اعمل الجروب.')} {picked.length ? `(${picked.length})` : ''}</p>
+              <button disabled={busy || !gname.trim() || picked.length < 2} onClick={makeGroup} className={`mt-2 w-full rounded-xl py-2.5 text-sm font-semibold disabled:opacity-50 ${TEAL}`}>{tr('Create group', 'اعمل الجروب')}</button>
+            </div>
+          )}
+          <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-sm">
+            <Search className="h-4 w-4 text-slate-400" />
+            <input value={q} onChange={(e) => { setQ(e.target.value); loadDir(e.target.value); }} placeholder={tr('Search by name or email', 'دوّر بالاسم أو الإيميل')} dir="auto" className="w-full text-sm outline-none" />
+          </div>
+          <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
+            {dir.length === 0 && <p className="p-4 text-center text-sm text-slate-400">{tr('No accounts match.', 'مفيش حساب بالاسم ده.')}</p>}
+            {dir.map((u) => {
+              const on = picked.includes(u.id);
+              return (
+                <button key={u.id} onClick={() => { if (tab === 'direct') { openThread({ kind: 'dm', id: u.id, name: u.name, email: u.email }); } else { setPicked(on ? picked.filter((x) => x !== u.id) : [...picked, u.id]); } }} className="flex w-full items-center gap-3 p-3 text-start">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700"><User className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-800" dir="auto">{u.name || tr('Account', 'حساب')}</span><span dir="ltr" className="block truncate text-xs text-slate-500">{u.email}</span></span>
+                  {tab === 'group' && <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${on ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-300'}`}><Check className="h-3 w-3" /></span>}
+                </button>
+              );
+            })}
           </div>
           <p className="text-[11px] text-slate-400">{tr('Only names and emails are shown here. Nothing else about an account is visible.', 'بيظهر هنا الاسم والإيميل بس. مفيش أي حاجة تانية عن الحساب ظاهرة.')}</p>
         </div>
@@ -95,26 +200,26 @@ export default function Messages({ onBack, say }) {
     <div className="pb-28">
       <Top title={tr('Messages', 'الرسائل')} onBack={onBack} />
       <div className="space-y-3 px-5">
-        <button onClick={() => { setView('new'); setQ(''); loadDir(''); }} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${TEAL}`}><Plus className="h-4 w-4" /> {tr('New message', 'رسالة جديدة')}</button>
+        <button onClick={() => { setView('new'); setQ(''); setTab('direct'); loadDir(''); }} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${TEAL}`}><Plus className="h-4 w-4" /> {tr('New message or group', 'رسالة أو جروب جديد')}</button>
         <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
           {rows.length === 0 && <p className="p-6 text-center text-sm text-slate-400">{tr('No conversations yet.', 'مفيش محادثات لسه.')}</p>}
           {rows.map((c) => (
-            <button key={c.pair} onClick={() => openThread(c.with)} className="flex w-full items-center gap-3 p-3 text-start">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"><MessageSquare className="h-4 w-4" /></span>
+            <button key={c.kind + c.id} onClick={() => openThread(c)} className="flex w-full items-center gap-3 p-3 text-start">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">{c.kind === 'group' ? <Users className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold text-slate-800" dir="auto">{c.with.name || c.with.email}</span>
-                  <span className="shrink-0 text-[10px] text-slate-400">{when(c.last.at)}</span>
+                  <span className="truncate text-sm font-semibold text-slate-800" dir="auto">{c.kind === 'group' ? c.name : (c.name || c.email)}</span>
+                  <span className="shrink-0 text-[10px] text-slate-400">{when(c.last?.at)}</span>
                 </span>
                 <span className="mt-0.5 flex items-center justify-between gap-2">
-                  <span dir="auto" className="truncate text-xs text-slate-500">{c.last.mine ? `${tr('You: ', 'انت: ')}` : ''}{c.last.text}</span>
+                  <span dir="auto" className="truncate text-xs text-slate-500">{c.kind === 'group' ? (c.last?.mine ? `${tr('You: ', 'انت: ')}` : c.last?.fromName ? `${c.last.fromName}: ` : '') : (c.last?.mine ? `${tr('You: ', 'انت: ')}` : '')}{c.last?.text}</span>
                   {c.unread > 0 && <span className="shrink-0 rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">{c.unread}</span>}
                 </span>
               </span>
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-slate-400">{tr('Messages stay inside CareMate and never go by email. Only you and the account you write to can read a conversation.', 'الرسائل جوه CareMate ومابتتبعتش على الإيميل. انت والحساب اللي بتبعتله بس اللي يقدروا يقراوا المحادثة.')}</p>
+        <p className="text-[11px] text-slate-400">{tr('Messages stay inside CareMate and never go by email. Only the people in a conversation can read it.', 'الرسائل جوه CareMate ومابتتبعتش على الإيميل. اللي في المحادثة بس هما اللي يقدروا يقراوا.')}</p>
       </div>
     </div>
   );

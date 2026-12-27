@@ -1132,6 +1132,15 @@ export default function App({ session }) {
                 [tr('Notifications', 'الإشعارات'), perm === 'default'
                   ? <button onClick={enableNotifications} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Turn on notifications', 'شغّل الإشعارات')}</button>
                   : <p className="text-sm text-slate-600">{perm === 'granted' ? tr('On, while the app is open.', 'شغالة طول ما التطبيق مفتوح.') : tr('Not available. Check your browser settings.', 'مش متاحة. راجع إعدادات المتصفح.')}</p>],
+                [tr('Messages', 'الرسائل'), (
+                  <button onClick={() => go('messages')} className="flex w-full items-center justify-between gap-2 text-start">
+                    <span className="text-sm text-slate-700">{tr('Open your messages and groups', 'افتح رسائلك ومجموعاتك')}</span>
+                    <span className="flex items-center gap-2">
+                      {unread > 0 && <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">{unread}</span>}
+                      <ChevronRight className="h-4 w-4 text-slate-400" />
+                    </span>
+                  </button>
+                )],
                 [tr('Account email', 'إيميل الحساب'), <ChangeEmail current={user?.email} say={say} onChanged={(next) => setUser({ ...user, email: next })} />],
                 [tr('Your data', 'بياناتك'), (
                   <div className="space-y-2">
@@ -1175,7 +1184,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Messages', 'messages'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health library', 'library'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health library', 'library'], ['Health Goals', 'info'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />
@@ -1187,7 +1196,7 @@ export default function App({ session }) {
         </div>
         <div className="mx-5 mt-4 rounded-2xl bg-white shadow-sm divide-y divide-slate-100">
           {items.map(([t, to]) => (
-            <button key={t} onClick={() => { if (to === 'info') setPage(t); go(to); }} className="w-full flex justify-between items-center px-4 py-3.5 text-start text-slate-700">{t === 'Messages' ? `${tr('Messages', 'الرسائل')}${unread ? ` (${unread})` : ''}` : tr(t)}<ChevronRight className="w-4 h-4 text-slate-400" /></button>
+            <button key={t} onClick={() => { if (to === 'info') setPage(t); go(to); }} className="w-full flex justify-between items-center px-4 py-3.5 text-start text-slate-700">{tr(t)}<ChevronRight className="w-4 h-4 text-slate-400" /></button>
           ))}
         </div>
         <div className="px-5 mt-4"><button onClick={signOut} className="w-full rounded-xl border border-red-200 text-red-600 py-3 font-semibold flex items-center justify-center gap-2"><LogOut className="w-5 h-5" /> {tr("Log out")}</button></div>

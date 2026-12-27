@@ -18,3 +18,13 @@ export const adminConversations = () => call('/api/messages?all=1');
 export const adminThread = (pair) => call(`/api/messages?pair=${encodeURIComponent(pair)}`);
 export const adminDeleteMessage = (pair, id) => post({ action: 'delete-message', pair, id });
 export const adminSuspend = (id, suspend) => post({ action: suspend ? 'suspend' : 'unsuspend', id });
+
+// مجموعات
+export const myGroups = () => call('/api/messages?groups=1');
+export const groupThread = (id) => call(`/api/messages?group=${encodeURIComponent(id)}`);
+export const createGroup = (name, members) => post({ action: 'group-create', name, members });
+export const groupSend = (group, text) => post({ action: 'group-send', group, text });
+export const groupLeave = (group) => post({ action: 'group-leave', group });
+export const groupAdd = (group, id) => post({ action: 'group-add', group, id });
+export const groupRemove = (group, id) => post({ action: 'group-remove', group, id });
+export const adminDeleteGroupMessage = (group, id) => post({ action: 'delete-message', group, id });

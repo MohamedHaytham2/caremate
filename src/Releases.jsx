@@ -4,9 +4,21 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.14';
+export const VERSION = '1.15';
 
 export const RELEASES = [
+  {
+    v: '1.15',
+    date: '2026-12-27',
+    title: ['Group conversations, and Messages moves under Settings', 'محادثات جماعية، والرسائل بقت تحت الإعدادات'],
+    items: [
+      ['You can start a group: give it a name, pick two accounts or more, and everyone in it reads and writes in the same conversation', 'تقدر تعمل جروب: اكتب اسمه، واختار حسابين أو أكتر، وكل اللي فيه بيقرا ويكتب في نفس المحادثة'],
+      ['Each group shows in your messages list with its name, the last message, who sent it and how many are new to you', 'كل جروب بيظهر في قائمة رسائلك باسمه، وآخر رسالة، ومين بعتها، وعدد الجديد عندك'],
+      ['You can leave a group at any time; whoever created it can add or remove members, and the group keeps working for the rest', 'تقدر تخرج من الجروب في أي وقت؛ واللي عمله هو اللي يضيف أو يشيل أعضاء، والجروب بيفضل شغال للباقي'],
+      ['Only the people in a group can open it: the server refuses anyone else, and the admin sees every group like every other conversation', 'اللي في الجروب بس هما اللي يقدروا يفتحوه: السيرفر بيرفض أي حد تاني، والمسؤول بيشوف كل الجروبات زي أي محادثة'],
+      ['Messages moved under Settings: one row there opens your messages and groups with the unread number beside it', 'الرسائل انتقلت تحت الإعدادات: سطر واحد هناك بيفتح رسائلك ومجموعاتك ورقم غير المقروء جنبه'],
+    ],
+  },
   {
     v: '1.14',
     date: '2026-12-27',
