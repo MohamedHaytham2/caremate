@@ -4,9 +4,21 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.13';
+export const VERSION = '1.14';
 
 export const RELEASES = [
+  {
+    v: '1.14',
+    date: '2026-12-27',
+    title: ['Messages from the app owner, inside the app', 'رسائل من صاحب التطبيق، جوه التطبيق'],
+    items: [
+      ['A messages section in the admin dashboard lists every account in the app, whatever its role, with its last message, the time and how many are new', 'قسم رسائل في لوحة المسؤول بيعرض كل حساب في التطبيق، أياً كان نوعه، مع آخر رسالة ووقتها وعدد الجديد'],
+      ['Opening an account shows the whole conversation with it, and you can reply from there; the account gets it inside the app, never by email', 'لما تفتح حساب بتشوف المحادثة كلها معاه، وتقدر ترد من هناك؛ والحساب بيوصله جوه التطبيق، مش على الإيميل'],
+      ['Every account has its own private thread with the app owner and can reply from the Messages screen in its profile; no account can read another one\'s thread', 'كل حساب ليه خيطه الخاص مع صاحب التطبيق ويقدر يرد من شاشة الرسائل في ملفه؛ ومفيش حساب يقدر يقرا خيط حساب تاني'],
+      ['Messages are stored with their time and read state, and every message is recorded in the change log of the account it belongs to', 'الرسائل محفوظة بوقتها وحالة القراءة، وكل رسالة بتتسجل في سجل التغييرات بتاع الحساب اللي ليها'],
+      ['A new message sends a phone notification to the account it is for, and a reply notifies the app owner, so nothing waits unseen', 'الرسالة الجديدة بتبعت إشعار على الموبايل للحساب اللي ليها، والرد بينبّه صاحب التطبيق، فمفيش حاجة بتستنى من غير ما حد يشوفها'],
+    ],
+  },
   {
     v: '1.13',
     date: '2026-12-27',
