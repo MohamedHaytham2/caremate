@@ -4,6 +4,7 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { get, set, del } from './store.js';
 import { send, readJson, cookies, setCookie, clearCookie, clientIp, limited, resetLimit } from './http.js';
+import { purgeAccount } from './purge.js';
 import { logEvent } from './audit.js';
 import { sendMail, mailOn, codeMail } from './mail.js';
 
@@ -234,6 +235,17 @@ export async function handleAuth(req, res) {
       await openSession(req, res, user.id);
       await logEvent(user.id, 'auth.password', {});
       return send(res, 200, { ok: true });
+    }
+    if (action === 'delete-account') {
+      const user = await currentUser(req);
+      if (!user) return bad(res, 401, 'auth');
+      const full = await get(`cm:user:${user.id}`);
+      if (!full) return bad(res, 401, 'auth');
+      // الباسورد مطلوب: المسح نهائي ومش ممكن الرجوع فيه
+      if (!verifyPassword(String(body.password || ''), full.hash)) return bad(res, 403, 'bad_password');
+      await purgeAccount(user.id);
+      res.setHeader('set-cookie', clearCookie(req, COOKIE));
+      return send(res, 200, { deleted: true });
     }
     if (action === 'mail-status') {
       const user = await currentUser(req);

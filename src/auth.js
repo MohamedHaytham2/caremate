@@ -51,6 +51,7 @@ export const forgotPassword = (email) => post('/api/auth', { action: 'forgot', e
 export const resetByEmail = (email, code, password) => post('/api/auth', { action: 'reset-email', email, code, password });
 export const logIn = (email, password) => post('/api/auth', { action: 'login', email, password });
 export const logOut = () => post('/api/auth', { action: 'logout' });
+export const deleteAccount = (password) => post('/api/auth', { action: 'delete-account', password });
 
 // بترجع المستخدم، أو null لو مفيش جلسة. لو السيرفر مش متاح بترمي خطأ بكود offline
 // عشان التطبيق يقدر يشتغل من الكاش المحلي بدل ما يقفل على صاحبه.

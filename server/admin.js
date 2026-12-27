@@ -5,6 +5,7 @@ import { get, set, del } from './store.js';
 import { send, readJson, limited, clientIp } from './http.js';
 import { currentUser } from './auth.js';
 import { logEvent } from './audit.js';
+import { purgeAccount } from './purge.js';
 
 // بنخزن هاش الكودات بس. كل كود بيتستخدم مرة واحدة وبعدها مابيشتغلش تاني.
 const SETUP_HASHES = [
@@ -17,25 +18,6 @@ const DAY = 24 * 60 * 60 * 1000;
 
 const sha = (v) => createHash('sha256').update(String(v).trim().toUpperCase()).digest('hex');
 const envEmails = () => String(process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-
-// مسح حساب بالكامل: بياناته، موافقاته (كمريض أو كدكتور)، جلساته، سجل تغييراته،
-// وإشعاراته. بيستخدمه صاحب التطبيق بس، وكل مسح بيتسجل في سجله.
-const ALL_INV = 'cm:docall';
-async function purgeAccount(id) {
-  const invIds = [...new Set([...((await get(`cm:docinvs:${id}`)) || []), ...((await get(`cm:docof:${id}`)) || [])])];
-  for (const invId of invIds) await del(`cm:docinv:${invId}`);
-  await set(ALL_INV, ((await get(ALL_INV)) || []).filter((x) => !invIds.includes(x)));
-  await del(`cm:docinvs:${id}`);
-  await del(`cm:docof:${id}`);
-  const user = await get(`cm:user:${id}`);
-  if (user && user.email) await del(`cm:email:${String(user.email).toLowerCase()}`);
-  for (const k of ['cm:data', 'cm:recovery', 'cm:audit', 'cm:push', 'cm:verify', 'cm:reset']) await del(`${k}:${id}`);
-  await set('cm:pushall', ((await get('cm:pushall')) || []).filter((x) => x !== id));
-  await del(`cm:user:${id}`);
-  await set('cm:users', ((await get('cm:users')) || []).filter((x) => x !== id));
-  await set(ADMINS, ((await get(ADMINS)) || []).filter((x) => x !== id));
-  return user;
-}
 
 export async function isAdmin(user) {
   if (!user) return false;

@@ -38,7 +38,7 @@ import { prefixFor, activeId, activeProfile, loadProfiles, setActive } from './f
 import SharedView from './SharedView.jsx';
 import { localCheck } from './interactions-data.js';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
-import { signUp, logIn, logOut } from './auth.js';
+import { signUp, logIn, logOut, deleteAccount } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
 
 // كل مفتاح بيتحفظ في مساحة الفرد المعروض دلوقتي (صاحب الحساب أو فرد من العيلة)
@@ -94,6 +94,34 @@ function Chart({ data, color = '#0d9488', min, max, pad = 10 }) {
       <polyline points={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
       {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3.5" fill={color} />)}
     </svg>
+  );
+}
+
+// مسح الحساب نهائي: باسورد + تأكيد، وبعدها البيانات اللي على الجهاز بتتمسح كمان
+function DeleteAccount({ say }) {
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!open) return (
+    <button onClick={() => setOpen(true)} className="w-full rounded-xl border border-red-300 bg-red-50 text-red-700 py-3 font-semibold">{tr('Delete my account', 'امسح حسابي')}</button>
+  );
+  return (
+    <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/60 p-3">
+      <p className="text-xs text-red-800">{tr('This deletes the account and everything in it: records, family profiles, doctor consents, reminders and the change log. It cannot be undone.', 'ده بيمسح الحساب وكل اللي فيه: السجلات وملفات العيلة وموافقات الدكاترة والتنبيهات وسجل التغييرات. ومش ممكن الرجوع بعد كده.')}</p>
+      <Field label={tr('Your password', 'الباسورد بتاعك')} value={pw} onChange={setPw} type="password" />
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={() => { setOpen(false); setPw(''); }} className="rounded-xl bg-white py-2.5 text-sm font-semibold text-slate-600">{tr('Cancel', 'إلغاء')}</button>
+        <button disabled={busy || !pw} onClick={async () => {
+          if (!window.confirm(tr('Delete the account for good?', 'تمسح الحساب نهائي؟'))) return;
+          setBusy(true);
+          try {
+            await deleteAccount(pw);
+            Object.keys(localStorage).filter((k) => k.startsWith('caremate')).forEach((k) => localStorage.removeItem(k));
+            window.location.reload();
+          } catch (e) { say(e.message); setBusy(false); }
+        }} className="rounded-xl bg-red-600 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? tr('Deleting…', 'بيمسح…') : tr('Delete for good', 'امسح نهائي')}</button>
+      </div>
+    </div>
   );
 }
 
@@ -1048,6 +1076,7 @@ export default function App({ session }) {
                     <button onClick={backup} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Save a backup', 'احفظ نسخة احتياطية')}</button>
                     <label className="block w-full cursor-pointer rounded-xl border border-teal-600 py-3 text-center font-semibold text-teal-700">{tr('Restore a backup', 'استرجع نسخة احتياطية')}<input type="file" accept="application/json,.json" onChange={restore} className="sr-only" /></label>
                     <button onClick={() => { if (window.confirm(tr('Delete all CareMate data on this device?', 'تمسح كل بيانات CareMate من الجهاز؟'))) { Object.keys(localStorage).filter((k) => k.startsWith('caremate')).forEach((k) => localStorage.removeItem(k)); window.location.reload(); } }} className="w-full rounded-xl border border-red-200 text-red-600 py-3 font-semibold">{tr("Delete all data")}</button>
+                    <DeleteAccount say={say} />
                   </div>
                 )],
               ].map(([title, content]) => (

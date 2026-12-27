@@ -4,9 +4,19 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.10';
+export const VERSION = '1.11';
 
 export const RELEASES = [
+  {
+    v: '1.11',
+    date: '2026-12-27',
+    title: ['Delete your account yourself, from Settings', 'امسح حسابك بنفسك من الإعدادات'],
+    items: [
+      ['A "Delete my account" button in Settings: it asks for your password and one confirmation, then removes the account and everything in it - records, family profiles, doctor consents, reminders, sessions and the change log', 'زرار «امسح حسابي» في الإعدادات: بيطلب باسوردك وتأكيد واحد، وبعدها بيمسح الحساب وكل اللي فيه - السجلات وملفات العيلة وموافقات الدكاترة والتنبيهات والجلسات وسجل التغييرات'],
+      ['Nothing of it stays on the phone either: the copy on the device is cleared and the app goes back to the sign-in screen', 'ومفيش حاجة بتفضل على الموبايل كمان: النسخة اللي على الجهاز بتتمسح والتطبيق بيرجع لشاشة الدخول'],
+      ['A doctor account can delete itself the same way, and a deleted doctor account loses access to every patient record immediately', 'حساب الدكتور يقدر يمسح نفسه بنفس الطريقة، وحساب الدكتور الممسوح بيفقد الوصول لكل سجلات المرضى فورًا'],
+    ],
+  },
   {
     v: '1.10',
     date: '2026-12-27',
