@@ -169,3 +169,21 @@ async function sendDueFor(userId, now) {
   }
   return { sent, due: dueList.length, failed, pruned: false };
 }
+
+// إشعار واحد لحساب واحد، بيستخدمه أي مسار محتاج ينبه صاحب الحساب (زي الرسائل)
+export async function notifyUser(userId, payload) {
+  const sub = await get(subKey(userId));
+  if (!sub) return false;
+  const { publicKey, privateKey } = await keys();
+  webpush.setVapidDetails('mailto:caremate@example.com', publicKey, privateKey);
+  try {
+    await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
+    return true;
+  } catch (e) {
+    if (e.statusCode === 404 || e.statusCode === 410) {
+      await del(subKey(userId));
+      await set(SUBS, ((await get(SUBS)) || []).filter((id) => id !== userId));
+    }
+    return false;
+  }
+}

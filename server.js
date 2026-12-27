@@ -11,6 +11,7 @@ import { handleDoctor } from './server/doctor.js';
 import { handleAdmin } from './server/admin.js';
 import { handleAudit } from './server/audit.js';
 import { handlePush, handleTick } from './server/push.js';
+import { handleMessages } from './server/messages.js';
 
 loadEnv();
 const root = fileURLToPath(new URL('./dist', import.meta.url));
@@ -28,6 +29,7 @@ createServer(async (req, res) => {
   if (path === '/api/audit') return handleAudit(req, res);
   if (path === '/api/push') return handlePush(req, res);
   if (path === '/api/tick') return handleTick(req, res);
+  if (path === '/api/messages') return handleMessages(req, res);
   let file = join(root, normalize(path));
   if (!file.startsWith(root + sep) || !extname(file)) file = join(root, 'index.html');
   try {
