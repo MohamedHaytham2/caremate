@@ -10,7 +10,7 @@ import { notifyUser } from './push.js';
 
 const MAX_TEXT = 2000;
 const MAX_MSGS = 300;
-const MAX_DIR = 20;
+const MAX_DIR = 6;
 const str = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max).trim() : '');
 const iso = () => new Date().toISOString();
 const pairOf = (a, b) => [String(a), String(b)].sort().join('|');
@@ -97,13 +97,48 @@ export async function handleMessages(req, res) {
 
       // دليل الحسابات: الاسم والإيميل بس، ومحدش يشوف نفسه
       if (q.get('dir')) {
+        // البحث بيرجّع نتايج الكلمة اللي اتكتبت بس، ومفيش قائمة كاملة لأي حد
         const term = str(q.get('q'), 60).toLowerCase();
+        if (term.length < 2) return send(res, 200, { accounts: [] });
         const all = (await accounts()).filter((u) => u.id !== user.id);
-        const hits = (term ? all.filter((u) => String(u.name || '').toLowerCase().includes(term) || String(u.email || '').toLowerCase().includes(term)) : all)
-          .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
+        const hits = all
+          .filter((u) => String(u.name || '').toLowerCase().includes(term) || String(u.email || '').toLowerCase().includes(term))
           .slice(0, MAX_DIR)
           .map((u) => ({ id: u.id, name: String(u.name || ''), email: String(u.email || '') }));
         return send(res, 200, { accounts: hits });
+      }
+
+      // آخر ناس اتكلمت معاهم: من خيوطي أنا وأعضاء جروباتي، مش كل الحسابات
+      if (q.get('recent')) {
+        const seen = new Map();
+        const idx = (await get(INDEX)) || [];
+        for (const pair of idx) {
+          const parts = pair.split('|');
+          if (!parts.includes(user.id)) continue;
+          const other = parts.find((x) => x !== user.id);
+          const t = await readThread(pair);
+          const last = t.messages[t.messages.length - 1];
+          if (last) seen.set(other, Math.max(seen.get(other) || 0, Date.parse(last.at) || 0));
+        }
+        const gidx = (await get(GINDEX)) || [];
+        for (const gid of gidx) {
+          const g = await readGroup(gid);
+          if (!g || !g.members.includes(user.id)) continue;
+          const last = g.messages[g.messages.length - 1];
+          const at = last ? Date.parse(last.at) || 0 : 0;
+          for (const id of g.members) {
+            if (id === user.id) continue;
+            seen.set(id, Math.max(seen.get(id) || 0, at));
+          }
+        }
+        const rows = [];
+        for (const [id, at] of seen) {
+          const u = await get(`cm:user:${id}`);
+          if (!u || u.suspended) continue;
+          rows.push({ id, name: String(u.name || ''), email: String(u.email || ''), at });
+        }
+        rows.sort((a, b) => b.at - a.at);
+        return send(res, 200, { accounts: rows.slice(0, 12).map(({ at, ...r }) => r) });
       }
 
       // خيوطي أنا

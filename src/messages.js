@@ -9,6 +9,7 @@ async function call(path, options) {
 const post = (body) => call('/api/messages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
 export const directory = (q) => call(`/api/messages?dir=1&q=${encodeURIComponent(q || '')}`);
+export const recentContacts = () => call('/api/messages?recent=1');
 export const myConversations = () => call('/api/messages?list=1');
 export const threadWith = (id) => call(`/api/messages?with=${encodeURIComponent(id)}`);
 export const myUnread = () => myConversations().then((d) => (d.conversations || []).reduce((n, c) => n + (c.unread || 0), 0)).catch(() => 0);

@@ -3,7 +3,7 @@ import { tr, LANG } from './i18n.js';
 import React, { useEffect, useState } from 'react';
 import { MessageSquare, Send, Search, ChevronLeft, Plus, User, Users, LogOut, X, Check } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
-import { directory, myConversations, myGroups, threadWith, sendTo, groupThread, createGroup, groupSend, groupLeave, groupAdd, groupRemove } from './messages.js';
+import { directory, recentContacts, myConversations, myGroups, threadWith, sendTo, groupThread, createGroup, groupSend, groupLeave, groupAdd, groupRemove } from './messages.js';
 
 const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
@@ -11,6 +11,7 @@ export default function Messages({ onBack, say }) {
   const [view, setView] = useState('list');
   const [rows, setRows] = useState([]);
   const [dir, setDir] = useState([]);
+  const [recent, setRecent] = useState([]);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('direct'); // direct | group
   const [picked, setPicked] = useState([]);
@@ -163,7 +164,7 @@ export default function Messages({ onBack, say }) {
         <div className="space-y-3 px-5">
           <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-sm">
             <Search className="h-4 w-4 text-slate-400" />
-            <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); if (e.target.value.trim()) loadDir(e.target.value); else setDir([]); }} placeholder={tr('Search by name or email', 'دوّر بالاسم أو الإيميل')} dir="auto" className="w-full text-sm outline-none" />
+            <input autoFocus value={q} onChange={(e) => { const v = e.target.value; setQ(v); if (v.trim().length >= 2) loadDir(v); else setDir([]); }} placeholder={tr('Search by name or email', 'دوّر بالاسم أو الإيميل')} dir="auto" className="w-full text-sm outline-none" />
           </div>
           {picked.length > 0 && (
             <div className="flex flex-wrap gap-1">
@@ -175,8 +176,26 @@ export default function Messages({ onBack, say }) {
               ))}
             </div>
           )}
-          {q.trim() === '' ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm">{tr('Type a name or an email to find an account.', 'اكتب اسم أو إيميل عشان تلاقي حساب.')}</p>
+          {q.trim().length < 2 ? (
+            <div className="space-y-2">
+              <p className="px-1 text-xs font-semibold text-slate-500">{tr('Recent', 'الأخير')}</p>
+              {recent.length === 0 ? (
+                <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm">{tr('Type a name or an email to find an account.', 'اكتب اسم أو إيميل عشان تلاقي حساب.')}</p>
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
+                  {recent.map((u) => {
+                    const on = picked.includes(u.id);
+                    return (
+                      <button key={u.id} onClick={() => setPicked(on ? picked.filter((x) => x !== u.id) : [...picked, u.id])} className="flex w-full items-center gap-3 p-3 text-start">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700"><User className="h-4 w-4" /></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-800" dir="auto">{u.name || tr('Account', 'حساب')}</span><span dir="ltr" className="block truncate text-xs text-slate-500">{u.email}</span></span>
+                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${on ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-300'}`}><Check className="h-3 w-3" /></span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
               {dir.length === 0 && <p className="p-4 text-center text-sm text-slate-400">{tr('No accounts match.', 'مفيش حساب بالاسم ده.')}</p>}
@@ -212,7 +231,7 @@ export default function Messages({ onBack, say }) {
     <div className="pb-28">
       <Top title={tr('Messages', 'الرسائل')} onBack={onBack} />
       <div className="space-y-3 px-5">
-        <button onClick={() => { setView('new'); setQ(''); setPicked([]); setGname(''); setDir([]); }} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${TEAL}`}><Plus className="h-4 w-4" /> {tr('New message or group', 'رسالة أو جروب جديد')}</button>
+        <button onClick={async () => { setView('new'); setQ(''); setPicked([]); setGname(''); setDir([]); try { setRecent((await recentContacts()).accounts || []); } catch { setRecent([]); } }} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${TEAL}`}><Plus className="h-4 w-4" /> {tr('New message or group', 'رسالة أو جروب جديد')}</button>
         <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
           {rows.length === 0 && <p className="p-6 text-center text-sm text-slate-400">{tr('No conversations yet.', 'مفيش محادثات لسه.')}</p>}
           {rows.map((c) => (
