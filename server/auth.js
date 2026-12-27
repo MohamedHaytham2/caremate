@@ -136,7 +136,21 @@ async function login(req, res, body) {
   const key = `login:${clientIp(req)}:${email.toLowerCase()}`;
   if (limited(key, 10, LOGIN_WINDOW)) return bad(res, 429, 'too_many');
 
-  const id = validEmail(email) ? await get(emailKey(email)) : null;
+  let id = validEmail(email) ? await get(emailKey(email)) : null;
+  // لو فهرس الإيميل ضاع لأي سبب (نقل مخزن، مسح مفتاح بالغلط)، بندور على الحساب
+  // في قائمة الحسابات بنفس الإيميل ونصلّح الفهرس، بدل ما صاحبه يتقفل برّه حسابه
+  if (!id && validEmail(email)) {
+    const lower = email.toLowerCase();
+    const ids = (await get('cm:users')) || [];
+    for (const uid of ids) {
+      const u = await get(`cm:user:${uid}`);
+      if (u && String(u.emailLower || u.email || '').toLowerCase() === lower) {
+        id = uid;
+        await set(emailKey(lower), uid);
+        break;
+      }
+    }
+  }
   const user = id ? await get(`cm:user:${id}`) : null;
   // فهرس إيميل بيشاور على حساب مش موجود: بنشيله بدل ما يقفل الإيميل ده للأبد
   if (id && !user) await del(emailKey(email));
