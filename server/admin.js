@@ -49,7 +49,7 @@ async function stats() {
     if ((u.role || 'patient') === 'doctor') doctors += 1;
     bytes += size;
     if (size) withData += 1;
-    rows.push({ id: u.id, name: u.name, email: mask(u.email), role: u.role || 'patient', createdAt: u.createdAt, dataBytes: size, updatedAt: (d && d.updatedAt) || 0 });
+    rows.push({ id: u.id, name: u.name, email: String(u.email || ''), role: u.role || 'patient', createdAt: u.createdAt, dataBytes: size, updatedAt: (d && d.updatedAt) || 0 });
   });
   rows.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 
@@ -58,7 +58,7 @@ async function stats() {
   const consents = invs.map((inv) => ({
     patient: inv.patientName,
     doctor: inv.doctorName,
-    email: mask(inv.doctorEmail),
+    email: String(inv.doctorEmail || ''),
     status: inv.status === 'accepted' && inv.expiresAt && inv.expiresAt <= Date.now() ? 'expired' : inv.status,
     scope: inv.scope,
     grantedAt: inv.acceptedAt || null,
@@ -90,6 +90,8 @@ export async function handleAdmin(req, res) {
 
     if (req.method === 'GET') {
       if (!admin) return send(res, 200, { admin: false, setupAvailable: used.length < SETUP_HASHES.length });
+      // كل فتح للوحة بيتسجل في سجل صاحب التطبيق نفسه
+      await logEvent(user.id, 'admin.view', {});
       return send(res, 200, { admin: true, viaEnv, ...(await stats()) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'bad_request' });
