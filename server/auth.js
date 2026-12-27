@@ -62,6 +62,14 @@ export async function currentUser(req) {
   if (!user) return null;
   // لو الباسورد اتغير من جهاز تاني، الجلسات القديمة بتقف
   if ((session.epoch || 0) !== (user.sessionEpoch || 0)) { await del(sessionKey(token)); return null; }
+  // آخر نشاط: بنكتبه مرة كل ٥ دقايق على الأكثر، مش مع كل طلب
+  try {
+    const last = Date.parse(user.lastActiveAt || '') || 0;
+    if (Date.now() - last > 5 * 60 * 1000) {
+      user.lastActiveAt = new Date().toISOString();
+      await set(`cm:user:${user.id}`, user);
+    }
+  } catch {}
   return publicUser(user);
 }
 
@@ -110,12 +118,15 @@ export async function createAccount({ name, email, password, role = 'patient' })
   }
 
   const id = `u_${randomBytes(9).toString('base64url')}`;
-  const user = { id, name: cleanName, email: cleanEmail, emailLower: cleanEmail.toLowerCase(), role, hash: hashPassword(password), createdAt: new Date().toISOString(), sessionEpoch: 0 };
+  const nowIso = new Date().toISOString();
+  const user = { id, name: cleanName, email: cleanEmail, emailLower: cleanEmail.toLowerCase(), role, hash: hashPassword(password), createdAt: nowIso, lastLoginAt: nowIso, lastActiveAt: nowIso, sessionEpoch: 0 };
   await set(`cm:user:${id}`, user);
   await set(emailKey(cleanEmail), id);
   // أول ما الحساب يتعمل: كود تأكيد على الإيميل لو الإرسال متظبط (وفشله مابيوقفش التسجيل)
   if (mailOn()) { try { await issueCode('emailcode', id, cleanEmail); } catch (e) { console.error('verify mail', e.message); } }
   await indexUser(id);
+  // عدّاد الرسايل بيبدأ من صفر: الصفر معناه مفيش رسايل، مش رقم ناقص
+  try { await set(`cm:sent:${id}`, 0); } catch {}
   const codes = await setRecovery(id);
   await logEvent(id, 'auth.signup', {});
   return { ok: true, user: publicUser(user), codes };
@@ -165,6 +176,11 @@ async function login(req, res, body) {
 
   resetLimit(key);
   await indexUser(user.id);
+  // آخر دخول بيتكتب على الحساب نفسه، ولوحة الإدارة بتقراه من هنا
+  const seen = new Date().toISOString();
+  user.lastLoginAt = seen;
+  user.lastActiveAt = seen;
+  try { await set(`cm:user:${user.id}`, user); } catch {}
   await logEvent(user.id, 'auth.login', {});
   await openSession(req, res, user.id);
   return send(res, 200, { user: publicUser(user) });

@@ -43,6 +43,8 @@ export default function Admin({ onBack, say }) {
   const [mq, setMq] = useState('');
   const [filter, setFilter] = useState('all');
   const [msgOpen, setMsgOpen] = useState(false);
+  const [accOpen, setAccOpen] = useState(false);
+  const [aq, setAq] = useState('');
 
   const load = async () => {
     try { setState(await adminState()); }
@@ -90,6 +92,13 @@ export default function Admin({ onBack, say }) {
     const id = setInterval(() => { if (!stop) loadConvs(); }, 10000);
     return () => { stop = true; clearInterval(id); };
   }, [state && state.admin, msgOpen, open && open.id]);
+  // شاشة الحسابات بتحدّث نفسها كل ١٠ ثواني زي متصفح المحادثات
+  useEffect(() => {
+    if (!state || !state.admin || !accOpen) return;
+    let stop = false;
+    const id = setInterval(() => { if (!stop) load(); }, 10000);
+    return () => { stop = true; clearInterval(id); };
+  }, [state && state.admin, accOpen]);
   // والمحادثة المفتوحة بتتحدث كل ٨ ثواني زي شاشة المستخدم
   useEffect(() => {
     if (!open) return;
@@ -243,6 +252,71 @@ export default function Admin({ onBack, say }) {
     );
   }
 
+  // شاشة الحسابات: مين سجل، مين دخل آخر مرة، مين نشط، ومين بيبعت رسايل
+  if (accOpen && state && state.admin) {
+    const term = aq.trim().toLowerCase();
+    const all = (state.rows || []).filter((r) => !term || `${r.name} ${r.email} ${r.id}`.toLowerCase().includes(term));
+    const CHIP = {
+      active: [tr('Active', 'نشط'), 'bg-teal-50 text-teal-700'],
+      idle: [tr('Not active', 'مش نشط'), 'bg-slate-100 text-slate-500'],
+      new: [tr('New', 'جديد'), 'bg-amber-50 text-amber-700'],
+      suspended: [tr('Suspended', 'موقوف'), 'bg-red-50 text-red-600'],
+    };
+    return (
+      <div className="pb-10">
+        <Top title={tr('Accounts', 'الحسابات')} onBack={() => { setAccOpen(false); setAq(''); }} />
+        <div className="space-y-3 px-5">
+          <div className="rounded-2xl bg-white p-4 shadow-sm">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div>
+                <p className="text-xl font-bold text-slate-800">{state.accounts.total}</p>
+                <p className="text-[11px] text-slate-500">{tr('accounts', 'حساب')}</p>
+              </div>
+              <div>
+                <p className="text-xl font-bold text-teal-700">{state.accounts.activeToday ?? 0}</p>
+                <p className="text-[11px] text-slate-500">{tr('active today', 'نشط النهاردة')}</p>
+              </div>
+              <div>
+                <p className="text-xl font-bold text-slate-800">{state.accounts.messagesToday ?? '—'}</p>
+                <p className="text-[11px] text-slate-500">{tr('messages today', 'رسالة النهاردة')}</p>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 shadow-sm">
+            <Search className="h-4 w-4 text-slate-400" />
+            <input value={aq} onChange={(e) => setAq(e.target.value)} placeholder={tr('Search by name or email', 'دوّر بالاسم أو الإيميل')} dir="auto" className="w-full bg-transparent text-sm outline-none" />
+          </div>
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm">
+            {all.length === 0 && <p className="p-6 text-center text-sm text-slate-500">{tr('No accounts match.', 'مفيش حسابات مطابقة.')}</p>}
+            {all.map((r) => {
+              const [label, chip] = CHIP[r.state] || CHIP.idle;
+              return (
+                <div key={r.id} className="px-3 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] font-semibold text-slate-800" dir="auto">{r.name || '—'}</p>
+                      <p dir="ltr" className="truncate text-xs text-slate-500">{r.email}</p>
+                      <p dir="ltr" className="truncate text-[10px] text-slate-400">{r.id}</p>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${chip}`}>{label}</span>
+                  </div>
+                  <div className="mt-1.5 space-y-0.5 text-[11px] text-slate-500">
+                    <p>{tr('Signed up', 'سجّل')}: {when(r.createdAt)}</p>
+                    <p>{tr('Last sign-in', 'آخر دخول')}: {when(r.lastLoginAt)}</p>
+                    <p>{tr('Last active', 'آخر نشاط')}: {when(r.lastActiveAt)}</p>
+                    <p>{tr('Messages sent', 'رسايل بعتها')}: {r.sent === null || r.sent === undefined ? '—' : r.sent}</p>
+                    <p>{tr('Last message', 'آخر رسالة')}: {when(r.lastSentAt)}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="px-1 text-[11px] text-slate-400">{tr('Latest 60 accounts, newest first. Counts are written as they happen, so an account with no messages yet shows 0. A dash means the number was not recorded for that account.', 'آخر ٦٠ حساب، الأحدث الأول. الأرقام بتتكتب وقت حدوثها، فالحساب اللي مبعتش بيتكتب له ٠. والشرطة معناها الرقم مش متسجل للحساب ده.')}</p>
+        </div>
+      </div>
+    );
+  }
+
   const s = state;
   return (
     <div className="pb-10">
@@ -276,6 +350,17 @@ export default function Admin({ onBack, say }) {
           <p className="mt-2 text-[11px] text-slate-400">{tr('Emails are masked. The dashboard never opens a health record.', 'الإيميلات متخفي جزء منها. اللوحة مابتفتحش سجل صحي.')}</p>
           <p className="mt-1 text-[11px] text-red-500">{tr('The bin deletes the account, its data and its doctor consents for good. Tap it twice.', 'سلة المسح بتمسح الحساب وبياناته وموافقات الدكاترة بتاعته نهائي. دوس مرتين.')}</p>
         </div>
+
+        <button onClick={() => setAccOpen(true)} className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white p-4 text-start shadow-sm">
+          <span className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-teal-700"><Users className="h-5 w-5" /></span>
+            <span>
+              <span className="block text-sm font-semibold text-slate-800">{tr('Accounts and activity', 'الحسابات والنشاط')}</span>
+              <span className="block text-xs text-slate-500">{tr('Who signed up, who is active, who writes', 'مين سجل، مين نشط، ومين بيبعت')}</span>
+            </span>
+          </span>
+          <ChevronRight className="h-4 w-4 text-slate-400" />
+        </button>
 
         <button onClick={() => setMsgOpen(true)} className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white p-4 text-start shadow-sm">
           <span className="flex items-center gap-3">

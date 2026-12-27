@@ -6,6 +6,7 @@ import { send, readJson, limited, countHit, clientIp } from './http.js';
 import { currentUser } from './auth.js';
 import { logEvent } from './audit.js';
 import { purgeAccount } from './purge.js';
+import { messageStats, messagesToday, backfillStats } from './stats.js';
 
 // بنخزن هاش الكودات بس. كل كود بيتستخدم مرة واحدة وبعدها مابيشتغلش تاني.
 const SETUP_HASHES = [
@@ -49,9 +50,38 @@ async function stats() {
     if ((u.role || 'patient') === 'doctor') doctors += 1;
     bytes += size;
     if (size) withData += 1;
-    rows.push({ id: u.id, name: u.name, email: String(u.email || ''), role: u.role || 'patient', createdAt: u.createdAt, dataBytes: size, updatedAt: (d && d.updatedAt) || 0 });
+    rows.push({
+      id: u.id,
+      name: u.name,
+      email: String(u.email || ''),
+      role: u.role || 'patient',
+      createdAt: u.createdAt,
+      lastLoginAt: u.lastLoginAt || null,
+      lastActiveAt: u.lastActiveAt || null,
+      suspended: !!u.suspended,
+      dataBytes: size,
+      updatedAt: (d && d.updatedAt) || 0,
+    });
   });
   rows.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+  // عدد الرسايل وآخر رسالة لكل حساب، ورسايل النهاردة
+  await backfillStats();
+  const stats = await messageStats(rows.map((r) => r.id));
+  const today = new Date().toISOString().slice(0, 10);
+  const dayStart = Date.parse(`${today}T00:00:00.000Z`);
+  let activeToday = 0;
+  rows.forEach((r) => {
+    const m = stats[r.id] || { sent: null, lastSentAt: null };
+    r.sent = m.sent;
+    r.lastSentAt = m.lastSentAt;
+    const seen = Math.max(Date.parse(r.lastActiveAt || '') || 0, Date.parse(r.lastLoginAt || '') || 0);
+    r.activeToday = seen >= dayStart;
+    if (r.activeToday) activeToday += 1;
+    const created = Date.parse(r.createdAt || '') || 0;
+    r.state = r.suspended ? 'suspended' : !created || Date.now() - created < 24 * 60 * 60 * 1000 ? 'new' : r.activeToday ? 'active' : 'idle';
+  });
+  const todayMessages = await messagesToday();
 
   const invIds = (await get('cm:docall')) || [];
   const invs = (await Promise.all(invIds.slice(-100).map((id) => get(`cm:docinv:${id}`)))).filter(Boolean);
@@ -67,7 +97,7 @@ async function stats() {
   })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
   return {
-    accounts: { total: ids.length, newThisWeek, doctors, withData },
+    accounts: { total: ids.length, newThisWeek, doctors, withData, activeToday, messagesToday: todayMessages },
     consents: {
       active: consents.filter((c) => c.status === 'accepted').length,
       pending: consents.filter((c) => c.status === 'pending').length,

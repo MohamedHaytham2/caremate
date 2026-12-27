@@ -5,6 +5,7 @@ import { get, set } from './store.js';
 import { send, readJson, limited } from './http.js';
 import { currentUser } from './auth.js';
 import { isAdmin } from './admin.js';
+import { noteMessage } from './stats.js';
 import { logEvent } from './audit.js';
 import { notifyUser } from './push.js';
 
@@ -332,6 +333,7 @@ export async function handleMessages(req, res) {
       const msg = { id: newId('m'), from: user.id, text, at: iso(), readBy: [user.id], ...(savedG ? { audio: savedG } : {}) };
       g.messages = [...g.messages, msg];
       await saveGroup(g);
+      await noteMessage(user.id, msg.at);
       await logEvent(user.id, 'message.sent', { group: g.name.slice(0, 40), id: msg.id });
       for (const id of g.members) {
         if (id === user.id) continue;
@@ -440,6 +442,7 @@ export async function handleMessages(req, res) {
     const msg = { id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, from: user.id, text, at: iso(), readBy: [user.id], ...(saved ? { audio: saved } : {}) };
     t.messages = [...t.messages, msg];
     await writeThread(pair, t);
+    await noteMessage(user.id, msg.at);
     await logEvent(user.id, 'message.sent', { to: String(other.email || '').slice(0, 80), id: msg.id });
     await logEvent(to, 'message.received', { from: String(me?.email || '').slice(0, 80), id: msg.id });
     await notifyUser(to, { title: String(me?.name || 'CareMate'), body: text ? text.slice(0, 120) : '🎤 رسالة صوتية', tag: `dm-${pair}`, url: `/?dm=${user.id}`, dir: 'rtl' }).catch(() => {});
