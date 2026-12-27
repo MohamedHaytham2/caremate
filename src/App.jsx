@@ -1,5 +1,5 @@
 import { tr, LANG, switchLang, fmtDate, roundNum } from './i18n.js';
-import { Mail as MailIcon, Linkedin as LinkedinIcon, Facebook as FacebookIcon, Instagram as InstagramIcon } from 'lucide-react';
+import { Mail as MailIcon, Linkedin as LinkedinIcon, Instagram as InstagramIcon } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart, Pill, Calendar, User, Home, Plus, Bell, ChevronLeft, ChevronRight,
@@ -1137,7 +1137,7 @@ export default function App({ session }) {
               )}
               {page === 'About CareMate' && (
                 <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3 text-sm">
-                  {[['Gmail', 'mohamed.haitham2077@gmail.com', 'mailto:mohamed.haitham2077@gmail.com'], ['LinkedIn', 'Mohamed Haytham', 'https://www.linkedin.com/in/mohamed-haytham-640337383'], ['Facebook', 'Mohamed Haytham', 'https://www.facebook.com/share/1CJtqxKKC4/'], ['Instagram', 'mohamed.haitham_1', 'https://www.instagram.com/mohamed.haitham_1']].map(([name, text, url]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="block rounded-xl border border-slate-200 p-3"><span className="block font-semibold text-slate-800">{name}</span>{React.createElement({ Gmail: MailIcon, LinkedIn: LinkedinIcon, Facebook: FacebookIcon, Instagram: InstagramIcon }[name], { className: 'my-1 w-6 h-6 text-teal-600', 'aria-hidden': true })}<span dir="ltr" className="block text-teal-700 break-all">{text}</span></a>)}
+                  {[['Gmail', 'mohamed.haitham2077@gmail.com', 'mailto:mohamed.haitham2077@gmail.com', 'Gmail'], ['LinkedIn', 'Mohamed Haytham', 'https://www.linkedin.com/in/mohamed-haytham-640337383', 'LinkedIn'], ['Instagram', 'mohamed.haitham_1', 'https://www.instagram.com/mohamed.haitham_1', 'Instagram'], ['Mohamed Abbas', 'Mohamed Abbas', 'https://www.linkedin.com/in/mohamed-abbas-5340bb438', 'LinkedIn']].map(([name, text, url, icon]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="block rounded-xl border border-slate-200 p-3"><span className="block font-semibold text-slate-800">{name}</span>{React.createElement({ Gmail: MailIcon, LinkedIn: LinkedinIcon, Instagram: InstagramIcon }[icon], { className: 'my-1 w-6 h-6 text-teal-600', 'aria-hidden': true })}<span dir="ltr" className="block text-teal-700 break-all">{text}</span></a>)}
                 </div>
               )}
             </div>
