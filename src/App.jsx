@@ -1222,7 +1222,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health library', 'library'], ['Health Goals', 'info'], ['تواصل مع الدكتور دلوقتي', 'messages'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health library', 'library'], ['Health Goals', 'info'], ['شات', 'messages'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
         <Top title="Profile" onBack={() => go('home')} />
@@ -1234,7 +1234,7 @@ export default function App({ session }) {
         </div>
         <div className="mx-5 mt-4 rounded-2xl bg-white shadow-sm divide-y divide-slate-100">
           {items.map(([t, to]) => (
-            <button key={t} onClick={() => { if (to === 'info') setPage(t); go(to); }} className="w-full flex justify-between items-center px-4 py-3.5 text-start text-slate-700">{t === 'تواصل مع الدكتور دلوقتي' ? `${t}${unread ? ` (${unread})` : ''}` : tr(t)}<ChevronRight className="w-4 h-4 text-slate-400" /></button>
+            <button key={t} onClick={() => { if (to === 'info') setPage(t); go(to); }} className="w-full flex justify-between items-center px-4 py-3.5 text-start text-slate-700">{t === 'شات' ? `${t}${unread ? ` (${unread})` : ''}` : tr(t)}<ChevronRight className="w-4 h-4 text-slate-400" /></button>
           ))}
         </div>
         <div className="px-5 mt-4"><button onClick={signOut} className="w-full rounded-xl border border-red-200 text-red-600 py-3 font-semibold flex items-center justify-center gap-2"><LogOut className="w-5 h-5" /> {tr("Log out")}</button></div>
