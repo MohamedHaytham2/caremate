@@ -1,7 +1,7 @@
 // تقرير طبي واحد بيجمع كل حاجة من حساب المريض: التاريخ المرضي، الأدوية،
 // العلامات الحيوية، الأعراض، المواعيد، الالتزام بالأدوية، والروشتات.
 // بيتحول PDF من متصفح الموبايل نفسه (طباعة → حفظ PDF)، فالعربي بيطلع سليم.
-import { tr } from './i18n.js';
+import { tr, fmtDate } from './i18n.js';
 import React, { useState } from 'react';
 import { FileText, Printer, Share2, Eye, Send } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
