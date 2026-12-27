@@ -1,6 +1,6 @@
 // الالتزام بالأدوية: نسبة الالتزام أسبوعي وشهري، لكل دوا وللكل،
 // مع سجل كامل لكل دوا وتنبيه لو الجرعات بتتفوت.
-import { tr } from './i18n.js';
+import { tr, LANG, arCount } from './i18n.js';
 import React, { useState } from 'react';
 import { Check, Clock, X, AlertTriangle, ChevronRight } from 'lucide-react';
 import { Top } from './ui.jsx';
