@@ -116,7 +116,11 @@ export async function handleMessages(req, res) {
         const members = [];
         for (const id of g.members) { const u = await get(`cm:user:${id}`); if (u) members.push(brief(u)); }
         if (q.get('peek')) return send(res, 200, { group: { id: g.id, name: g.name, owner: g.owner, members }, messages: g.messages, unread: groupUnread(g, user.id), me: user.id, admin });
-        if (admin && !isMember) { const lastG = g.messages[g.messages.length - 1]; if (lastG) await set(seenKey(g.id), lastG.at); }
+        if (admin && !isMember) {
+          const lastG = g.messages[g.messages.length - 1];
+          if (lastG) await set(seenKey(g.id), lastG.at);
+          return send(res, 200, { group: { id: g.id, name: g.name, owner: g.owner, members }, messages: g.messages, me: user.id, admin, readOnly: true });
+        }
         let changed = false;
         g.messages = g.messages.map((m) => {
           if (m.from !== user.id && !(m.readBy || []).includes(user.id)) { changed = true; return { ...m, readBy: [...(m.readBy || []), user.id] }; }
@@ -252,8 +256,15 @@ export async function handleMessages(req, res) {
       if (!isParty && !admin) return send(res, 403, { error: 'forbidden' });
       const thread = await readThread(pair);
       if (q.get('peek')) return send(res, 200, { messages: thread.messages, unread: unreadFor(thread, user.id), admin });
-      // المسؤول فتح المحادثة: بنسجل إنه شافها
-      if (admin && !isParty) { const last = thread.messages[thread.messages.length - 1]; if (last) await set(seenKey(pair), last.at); }
+      // المسؤول فتح المحادثة: قراءة بس. بنسجل إنه شافها في مفتاح خاص بيه،
+      // ومن غير أي تغيير على حالة قراءة الطرفين
+      if (admin && !isParty) {
+        const last = thread.messages[thread.messages.length - 1];
+        if (last) await set(seenKey(pair), last.at);
+        const people = {};
+        for (const p of parts) { const u = await get(`cm:user:${p}`); if (u) people[p] = brief(u); }
+        return send(res, 200, { pair, messages: thread.messages, people, me: user.id, admin, readOnly: true });
+      }
       // تعليم المقروء لنفسي
       let changed = false;
       thread.messages = thread.messages.map((m) => {

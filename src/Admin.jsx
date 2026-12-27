@@ -2,7 +2,7 @@
 // ومابتفتحش أي بيانات صحية ومابتغيّرش أي موافقة. التفعيل بكود مرة واحدة.
 import { tr, LANG } from './i18n.js';
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, Users, Stethoscope, KeyRound, HardDrive, LogOut, Ban, Activity, Trash2, MessageSquare, ChevronLeft, Search } from 'lucide-react';
+import { ShieldCheck, Users, Stethoscope, KeyRound, HardDrive, LogOut, Ban, Activity, Trash2, MessageSquare, ChevronRight, Search } from 'lucide-react';
 import { TEAL, Top, Field } from './ui.jsx';
 import { adminState, adminActivate, adminStepDown, adminDeleteAccount, portalError } from './portal.js';
 import { adminConversations, adminThread, adminDeleteMessage, adminDeleteGroupMessage, adminSuspend, groupThread } from './messages.js';
@@ -42,6 +42,7 @@ export default function Admin({ onBack, say }) {
   const [working, setWorking] = useState(false);
   const [mq, setMq] = useState('');
   const [filter, setFilter] = useState('all');
+  const [msgOpen, setMsgOpen] = useState(false);
 
   const load = async () => {
     try { setState(await adminState()); }
@@ -104,6 +105,91 @@ export default function Admin({ onBack, say }) {
     try { setState(await adminStepDown()); }
     catch (e) { setErr(portalError(e.code)); }
   };
+
+  if (msgOpen && state && state.admin) {
+    const term = mq.trim().toLowerCase();
+    const dm = (filter === 'all' || filter === 'unread' || filter === 'direct') ? convs : [];
+    const gr = (filter === 'all' || filter === 'unread' || filter === 'groups') ? groups : [];
+    const rows = [
+      ...dm.map((c) => ({ kind: 'pair', id: c.pair, title: `${c.a.name || c.a.email || '—'} ↔ ${c.b.name || c.b.email || '—'}`, sub: `${c.a.email} · ${c.b.email}`, last: c.last, count: c.count, unseen: c.unseen, conv: { kind: 'pair', id: c.pair, a: c.a.id, b: c.b.id } })),
+      ...gr.map((g) => ({ kind: 'group', id: g.id, title: `${g.name}`, sub: `${g.members.length} ${tr('members', 'عضو')} · ${(g.members || []).map((m) => m.name || m.email).join(' · ')}`, last: g.last, count: g.count, unseen: g.unseen, conv: { kind: 'group', id: g.id } })),
+    ].filter((r) => (filter === 'unread' ? r.unseen : true))
+      .filter((r) => !term || `${r.title} ${r.sub}`.toLowerCase().includes(term))
+      .sort((x, y) => String(y.last?.at || '').localeCompare(String(x.last?.at || '')));
+    const unreadCount = convs.filter((c) => c.unseen).length + groups.filter((g) => g.unseen).length;
+    const title = open ? (open.kind === 'group' ? `${grpMeta?.name || tr('Group', 'جروب')} · ${(grpMeta?.members || []).length}` : `${(people[open.a]?.name || people[open.a]?.email || '')} ↔ ${(people[open.b]?.name || people[open.b]?.email || '')}`) : tr('Messages between accounts', 'الرسائل بين الحسابات');
+    return (
+      <div className="pb-6">
+        <Top title={title} onBack={open ? closeConv : () => setMsgOpen(false)} />
+        {open ? (
+          <div>
+            <div className="mx-4 mb-2 flex flex-wrap items-center gap-1">
+              {Object.values(people).map((u) => (
+                <button key={u.id} disabled={working} onClick={() => setSuspend(u.id, !u.suspended)} className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${u.suspended ? 'bg-teal-600 text-white' : 'bg-red-50 text-red-600'}`}>
+                  {u.suspended ? tr('Restore', 'رجّعه') : tr('Suspend', 'وقفه')} · {(u.name || u.email || '').split(' ')[0]}
+                </button>
+              ))}
+            </div>
+            <div className="space-y-2 px-4">
+              {msgs.length === 0 && <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm">{tr('No messages in this conversation.', 'مفيش رسائل في المحادثة دي.')}</p>}
+              {msgs.map((m) => {
+                const who = people[m.from] || {};
+                const right = open.kind !== 'group' ? m.from === open.b : m.from !== grpMeta?.owner;
+                return (
+                  <div key={m.id} className={`flex ${right ? 'justify-start' : 'justify-end'}`}>
+                    <div className="max-w-[85%] rounded-2xl bg-white px-3 py-2 shadow-sm">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-[11px] font-bold text-teal-700" dir="auto">{who.name || who.email || tr('Account', 'حساب')}</p>
+                        <button disabled={working} onClick={() => removeMsg(m.id)} aria-label={tr('Delete message', 'امسح الرسالة')} className="rounded-full bg-red-50 p-1 text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </div>
+                      {m.audio && <audio controls preload="none" src={`/api/messages?audio=${m.audio.id}`} className="mt-1 h-9 w-56 max-w-full" />}
+                      {m.text && <p dir="auto" className="mt-1 whitespace-pre-wrap text-[15px] leading-relaxed text-slate-800">{m.text}</p>}
+                      <p className="mt-1 text-[11px] text-slate-400">{when(m.at)}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="px-4">
+            <div className="mb-2 flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 shadow-sm">
+              <Search className="h-4 w-4 text-slate-400" />
+              <input value={mq} onChange={(e) => setMq(e.target.value)} placeholder={tr('Search by name or email', 'دوّر بالاسم أو الإيميل')} dir="auto" className="w-full bg-transparent text-sm outline-none" />
+            </div>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {[['all', tr('All', 'الكل'), convs.length + groups.length], ['unread', tr('Unread', 'جديد'), unreadCount], ['direct', tr('Two people', 'حسابين'), convs.length], ['groups', tr('Groups', 'مجموعات'), groups.length]].map(([k, l, n]) => (
+                <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filter === k ? 'bg-teal-600 text-white' : 'bg-white text-slate-600 shadow-sm'}`}>{l} <span className={filter === k ? 'text-teal-100' : 'text-slate-400'}>{n}</span></button>
+              ))}
+            </div>
+            <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm">
+              {rows.length === 0 && <p className="p-6 text-center text-sm text-slate-500">{tr('No conversations match.', 'مفيش محادثات مطابقة.')}</p>}
+              {rows.map((r) => (
+                <button key={r.kind + r.id} onClick={() => openConv(r.conv)} className="flex w-full items-center gap-3 px-3 py-3 text-start active:bg-slate-50">
+                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ${r.kind === 'group' ? 'bg-teal-50 text-teal-700' : 'bg-slate-100 text-slate-600'}`}>
+                    {r.kind === 'group' ? <Users className="h-5 w-5" /> : (r.title.trim()[0] || '?')}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[15px] font-semibold text-slate-800" dir="auto">{r.title}</span>
+                      <span className="shrink-0 text-[11px] text-slate-400">{r.last ? when(r.last.at) : ''}</span>
+                    </span>
+                    <span className="mt-0.5 flex items-center justify-between gap-2">
+                      <span dir="auto" className="truncate text-[13px] text-slate-500">{r.last ? `${r.last.fromName ? r.last.fromName + ': ' : ''}${r.last.text}` : tr('No messages yet', 'مفيش رسائل')}</span>
+                      {r.unseen && <span className="shrink-0 rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">{tr('new', 'جديد')}</span>}
+                    </span>
+                    <span dir="ltr" className="mt-0.5 block truncate text-[11px] text-slate-400">{r.sub}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 px-1 text-[11px] text-slate-400">{tr('Reading a conversation here never marks it read for the two accounts: it stays exactly as they left it. Deleting a message or suspending an account is written to the change log.', 'القراءة من هنا مابتعلّمش المحادثة مقروءة عند الحسابين: بتفضل زي ما هي. لكن مسح رسالة أو إيقاف حساب بيتسجل في سجل التغييرات.')}</p>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (!state) {
     return (
@@ -171,91 +257,19 @@ export default function Admin({ onBack, say }) {
           <p className="mt-1 text-[11px] text-red-500">{tr('The bin deletes the account, its data and its doctor consents for good. Tap it twice.', 'سلة المسح بتمسح الحساب وبياناته وموافقات الدكاترة بتاعته نهائي. دوس مرتين.')}</p>
         </div>
 
-        <div className="rounded-2xl bg-white p-4 shadow-sm">
-          <p className="mb-1 flex items-center gap-2 font-semibold text-slate-800"><MessageSquare className="h-4 w-4 text-teal-600" /> {tr('Messages between accounts', 'الرسائل بين الحسابات')}</p>
-          {open ? (
-            <div>
-              <div className="mb-2 flex items-start justify-between gap-2 border-b border-slate-100 pb-2">
-                <div className="min-w-0">
-                  <button onClick={closeConv} className="flex items-center gap-1 text-xs font-semibold text-teal-700"><ChevronLeft className="h-3.5 w-3.5" /> {tr('All conversations', 'كل المحادثات')}</button>
-                  <p className="mt-1 truncate text-sm font-semibold text-slate-800" dir="auto">
-                    {open.kind === 'group' ? `${grpMeta?.name || tr('Group', 'جروب')} · ${(grpMeta?.members || []).length} ${tr('members', 'عضو')}` : `${(people[open.a]?.name || people[open.a]?.email || '—')} ↔ ${(people[open.b]?.name || people[open.b]?.email || '—')}`}
-                  </p>
-                  {open.kind !== 'group' && <p dir="ltr" className="truncate text-[10px] text-slate-400">{people[open.a]?.email} · {people[open.b]?.email}</p>}
-                </div>
-                <div className="flex shrink-0 flex-wrap justify-end gap-1">
-                  {Object.values(people).map((u) => (
-                    <button key={u.id} disabled={working} onClick={() => setSuspend(u.id, !u.suspended)} className={`rounded-full px-2 py-1 text-[10px] font-bold ${u.suspended ? 'bg-teal-600 text-white' : 'bg-red-50 text-red-600'}`}>
-                      {u.suspended ? tr('Restore', 'رجّعه') : tr('Suspend', 'وقفه')} {(u.name || u.email || '').split(' ')[0]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="max-h-96 space-y-2 overflow-y-auto px-1 py-1">
-                {msgs.length === 0 && <p className="py-4 text-center text-xs text-slate-400">{tr('No messages in this conversation.', 'مفيش رسائل في المحادثة دي.')}</p>}
-                {msgs.map((m) => {
-                  const who = people[m.from] || {};
-                  const right = open.kind !== 'group' ? m.from === open.b : m.from !== grpMeta?.owner;
-                  return (
-                    <div key={m.id} className={`flex ${right ? 'justify-start' : 'justify-end'}`}>
-                      <div className="max-w-[85%] rounded-2xl bg-slate-50 px-3 py-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-[10px] font-bold text-teal-700" dir="auto">{who.name || who.email || tr('Account', 'حساب')}</p>
-                          <button disabled={working} onClick={() => removeMsg(m.id)} aria-label={tr('Delete message', 'امسح الرسالة')} className="rounded-full bg-red-50 p-1 text-red-600"><Trash2 className="h-3 w-3" /></button>
-                        </div>
-                        {m.audio && <audio controls preload="none" src={`/api/messages?audio=${m.audio.id}`} className="mt-1 h-9 w-52 max-w-full" />}
-                        {m.text && <p dir="auto" className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">{m.text}</p>}
-                        <p className="mt-1 text-[10px] text-slate-400">{when(m.at)}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div>
-              <p className="mb-2 text-[11px] text-slate-400">{tr('Every conversation between any two accounts, and every group. Tap one to read it.', 'كل محادثة بين أي حسابين، وكل جروب. دوس على واحدة عشان تقراها.')}</p>
-              <div className="mb-2 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
-                <Search className="h-4 w-4 text-slate-400" />
-                <input value={mq} onChange={(e) => setMq(e.target.value)} placeholder={tr('Search by name or email', 'دوّر بالاسم أو الإيميل')} dir="auto" className="w-full bg-transparent text-sm outline-none" />
-              </div>
-              <div className="mb-2 flex flex-wrap gap-1">
-                {[['all', tr('All', 'الكل')], ['unread', tr('Unread', 'جديد')], ['direct', tr('Two people', 'حسابين')], ['groups', tr('Groups', 'مجموعات')]].map(([k, l]) => (
-                  <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${filter === k ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{l}</button>
-                ))}
-              </div>
-              <div className="divide-y divide-slate-100">
-                {(() => {
-                  const term = mq.trim().toLowerCase();
-                  const dm = (filter === 'all' || filter === 'unread' || filter === 'direct') ? convs : [];
-                  const gr = (filter === 'all' || filter === 'unread' || filter === 'groups') ? groups : [];
-                  const rows = [
-                    ...dm.map((c) => ({ kind: 'pair', id: c.pair, title: `${c.a.name || c.a.email || '—'} ↔ ${c.b.name || c.b.email || '—'}`, sub: `${c.a.email} · ${c.b.email}`, last: c.last, count: c.count, unseen: c.unseen, conv: { kind: 'pair', id: c.pair, a: c.a.id, b: c.b.id } })),
-                    ...gr.map((g) => ({ kind: 'group', id: g.id, title: `${g.name} · ${g.members.length} ${tr('members', 'عضو')}`, sub: (g.members || []).map((m) => m.name || m.email).join(' · '), last: g.last, count: g.count, unseen: g.unseen, conv: { kind: 'group', id: g.id } })),
-                  ].filter((r) => (filter === 'unread' ? r.unseen : true))
-                    .filter((r) => !term || `${r.title} ${r.sub}`.toLowerCase().includes(term))
-                    .sort((x, y) => String(y.last?.at || '').localeCompare(String(x.last?.at || '')));
-                  if (rows.length === 0) return <p className="py-3 text-center text-sm text-slate-500">{tr('No conversations match.', 'مفيش محادثات مطابقة.')}</p>;
-                  return rows.map((r) => (
-                    <button key={r.kind + r.id} onClick={() => openConv(r.conv)} className="flex w-full items-start justify-between gap-2 py-2 text-start">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-800" dir="auto">{r.title}</p>
-                        <p dir="auto" className="mt-0.5 truncate text-xs text-slate-500">{r.last ? `${r.last.fromName ? r.last.fromName + ': ' : ''}${r.last.text}` : tr('No messages yet', 'مفيش رسائل')}</p>
-                        <p dir="ltr" className="truncate text-[10px] text-slate-400">{r.sub}</p>
-                      </div>
-                      <div className="shrink-0 text-end">
-                        {r.unseen && <span className="mb-1 inline-block h-2 w-2 rounded-full bg-teal-600" />}
-                        <p className="text-[10px] text-slate-400">{r.last ? when(r.last.at) : ''}</p>
-                        <p className="text-[10px] text-slate-400">{r.count} {tr('messages', 'رسالة')}</p>
-                      </div>
-                    </button>
-                  ));
-                })()}
-              </div>
-            </div>
-          )}
-          <p className="mt-2 text-[11px] text-slate-400">{tr('Messages never go by email. Deleting a message or suspending an account here is written to the change log with what was done and to whom.', 'الرسائل مابتتبعتش على الإيميل. أي رسالة تتمسح أو حساب يتوقف من هنا بيتسجل في سجل التغييرات باللي اتعمل ولمين.')}</p>
-        </div>
+        <button onClick={() => setMsgOpen(true)} className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white p-4 text-start shadow-sm">
+          <span className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-teal-700"><MessageSquare className="h-5 w-5" /></span>
+            <span>
+              <span className="block text-sm font-semibold text-slate-800">{tr('Messages between accounts', 'الرسائل بين الحسابات')}</span>
+              <span className="block text-xs text-slate-500">{tr('Every conversation and group, read-only', 'كل محادثة وكل جروب، للقراءة بس')}</span>
+            </span>
+          </span>
+          <span className="flex items-center gap-2">
+            {(convs.filter((c) => c.unseen).length + groups.filter((g) => g.unseen).length) > 0 && <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">{convs.filter((c) => c.unseen).length + groups.filter((g) => g.unseen).length}</span>}
+            <ChevronRight className="h-4 w-4 text-slate-400" />
+          </span>
+        </button>
 
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="mb-2 flex items-center gap-2 font-semibold text-slate-800"><Stethoscope className="h-4 w-4 text-teal-600" /> {tr('Doctor consents', 'موافقات الدكاترة')}</p>
