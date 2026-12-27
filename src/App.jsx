@@ -207,6 +207,7 @@ export default function App({ session }) {
   const [skipFor, setSkipFor] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [banner, setBanner] = useState(null);
   const [bgPush, setBgPush] = useState('off');
   const [srvSub, setSrvSub] = useState(null);
   useEffect(() => { backgroundState().then(setBgPush).catch(() => setBgPush('off')); }, []);
@@ -242,7 +243,7 @@ export default function App({ session }) {
   // فتح المحادثة اللي جالها إشعار (لينك أو رسالة من الـ service worker)
   useEffect(() => {
     if (session?.state !== 'in') return;
-    if (msgTarget) setScreen('messages');
+    if (msgTarget) { try { window.history.pushState({ cm: true, screen: 'messages' }, ''); } catch {} setScreen('messages'); }
   }, [session?.state, msgTarget]);
   useEffect(() => {
     const sw = navigator.serviceWorker;
@@ -255,12 +256,27 @@ export default function App({ session }) {
         if (q.get('dm')) setMsgTarget({ kind: 'dm', id: q.get('dm') });
         else if (q.get('grp')) setMsgTarget({ kind: 'group', id: q.get('grp') });
         else setMsgTarget({ kind: 'list' });
+        try { window.history.pushState({ cm: true, screen: 'messages' }, ''); } catch {}
         setScreen('messages');
       } catch {}
     };
     sw.addEventListener('message', onMsg);
     return () => sw.removeEventListener('message', onMsg);
   }, []);
+
+  // زرار الرجوع بتاع أندرويد (والسحب من الحرف): بيرجع شاشة لورا، ومابيقفلش التطبيق
+  useEffect(() => {
+    try { window.history.replaceState({ cm: true, screen }, ''); } catch {}
+  }, []);
+  useEffect(() => {
+    const onPop = (e) => {
+      const st = e.state || {};
+      if (st.cm && st.screen) { setScreen(st.screen); if (st.screen !== 'info') setPage(''); }
+      else setScreen(session?.state === 'in' ? 'home' : 'splash');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [session?.state]);
 
   // نغمة الرسائل: لما عدد غير المقروء يزيد والتطبيق مفتوح
   useEffect(() => {
@@ -270,10 +286,23 @@ export default function App({ session }) {
       if (stop) return;
       const n = await myUnread().catch(() => null);
       if (n === null || stop) return;
-      setUnread((prev) => {
-        if (n > prev) { try { playDoseChime(); } catch {} }
-        return n;
-      });
+      let grew = false;
+      setUnread((prev) => { grew = n > prev; return n; });
+      if (grew) {
+        try { playDoseChime(); } catch {}
+        try {
+          const d = await myConversations();
+          const top = (d.conversations || []).find((c) => c.unread > 0);
+          if (top) {
+            setBanner({
+              name: top.with?.name || top.with?.email || tr('Message', 'رسالة'),
+              text: top.last?.text || tr('Voice message', 'رسالة صوتية'),
+              target: { kind: 'dm', id: top.with?.id },
+            });
+            setTimeout(() => setBanner(null), 8000);
+          }
+        } catch {}
+      }
     };
     const id = setInterval(tick, 20000);
     return () => { stop = true; clearInterval(id); };
@@ -385,7 +414,19 @@ export default function App({ session }) {
   const chooseTheme = (t) => { setTheme(t); setThemeState(t); };
 
   const say = (m) => { setToast(tr(m)); setTimeout(() => setToast(''), 2200); };
-  const go = (s) => { setForm({}); setScreen(s); };
+  // كل شاشة بتبقى خطوة في تاريخ المتصفح، فزرار الرجوع في أندرويد بيرجع خطوة
+  // جوه التطبيق بدل ما يقفله
+  const go = (s) => {
+    setForm({});
+    try { window.history.pushState({ cm: true, screen: s }, ''); } catch {}
+    setScreen(s);
+  };
+  const back = () => {
+    try {
+      if (window.history.state && window.history.state.cm) { window.history.back(); return; }
+    } catch {}
+    setScreen('home');
+  };
   const isDone = (m, d = today()) => !!m.done[d];
   const toggle = (id, d) => setMeds(meds.map((m) => m.id === id ? { ...m, done: { ...m.done, [d]: !m.done[d] } } : m));
   // تسجيل الجرعة: اتاخدت / اتأجلت / مترفضة (مع سبب)
@@ -544,7 +585,7 @@ export default function App({ session }) {
 
   let body = null;
 
-  if (screen === 'reset') body = <ResetPassword onBack={() => go('login')} onDone={() => window.location.reload()} />;
+  if (screen === 'reset') body = <ResetPassword onBack={back} onDone={() => window.location.reload()} />;
 
   if (screen === 'splash') body = (
     <div className="min-h-screen flex flex-col items-center justify-center px-8 text-center bg-gradient-to-b from-teal-50 to-white">
@@ -717,7 +758,7 @@ export default function App({ session }) {
     const list = meds.filter((m) => medTab === 'All' || (medTab === 'Active' ? !isDone(m) : isDone(m)));
     body = (
       <div className="pb-28">
-        <Top title="Medications" onBack={() => go('home')} />
+        <Top title="Medications" onBack={back} />
         <div className="flex gap-2 px-5 mb-3">
           {['All', 'Active', 'Completed'].map((t) => (
             <button key={t} onClick={() => setMedTab(t)} className={`px-4 py-1.5 rounded-full text-sm ${medTab === t ? 'bg-teal-600 text-white' : 'bg-white text-slate-600'}`}>{tr(t)}</button>
@@ -769,7 +810,7 @@ export default function App({ session }) {
     };
     body = (
       <div>
-        <Top title={f.id ? tr('Edit Medication', 'تعديل الدوا') : 'Add Medication'} onBack={() => go('meds')} />
+        <Top title={f.id ? tr('Edit Medication', 'تعديل الدوا') : 'Add Medication'} onBack={back} />
         <form onSubmit={save} className="px-5 md:max-w-lg md:mx-auto space-y-3">
           <Field label="Medication name" value={f.name || ''} onChange={(e) => setForm({ ...f, name: e.target.value })} />
           <Field label="Dosage (e.g. 500mg)" value={f.dosage || ''} onChange={(e) => setForm({ ...f, dosage: e.target.value })} />
@@ -789,7 +830,7 @@ export default function App({ session }) {
     const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i - 1); return d; });
     body = (
       <div>
-        <Top title="Reminders" onBack={() => go('home')} />
+        <Top title="Reminders" onBack={back} />
         <div className="flex justify-between px-5 mb-4">
           {days.map((d) => {
             const k = ymd(d), on = k === date;
@@ -868,7 +909,7 @@ export default function App({ session }) {
           <p>{tr('Pulse (bpm)')}: {vals(pulse).join(' , ') || '—'}</p>
         </div>
         <div className="print:hidden">
-        <Top title="Health Metrics" onBack={() => go('home')} />
+        <Top title="Health Metrics" onBack={back} />
         <div className="px-5 space-y-3">
           <button onClick={() => go('report')} className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr('Doctor report (PDF)', 'تقرير للدكتور (PDF)')}</button>
           <Card title="Systolic BP" icon={Activity} val={vals(bp).at(-1) ?? '—'} unit="mmHg" data={vals(bp)} color="#0d9488" goal={Number(profile.bpGoal)} />
@@ -896,68 +937,68 @@ export default function App({ session }) {
   }
 
   if (screen === 'report') body = (
-    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse, oxygen, resp }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} plan={plan} onBack={() => go('metrics')} onDoctor={() => go('doctor')} say={say} />
+    <Reports user={user} profile={profile} meds={sorted} vitals={{ bp, sugar, temp, pulse, oxygen, resp }} symptoms={symptoms} appts={appts} rx={rx} labs={labs} plan={plan} onBack={back} onDoctor={() => go('doctor')} say={say} />
   );
 
   if (screen === 'scan') body = (
     <Scan
       record={record}
-      onBack={() => { setTab('All'); go('meds'); }}
+      onBack={() => { setTab('All'); back(); }}
       say={say}
       onAdd={(m) => setMeds((cur) => [...cur, { id: Date.now(), name: m.name, dosage: m.dosage, note: m.note, freq: m.freq, time: m.time, done: {}, scanned: m.scanned }])}
     />
   );
 
   if (screen === 'interactions') body = (
-    <Interactions meds={sorted} record={{ profile, allergies: profile.allergies, conditions: profile.conditions }} cache={interactions} setCache={setInteractions} onBack={() => { setMedTab('All'); go('meds'); }} say={say} />
+    <Interactions meds={sorted} record={{ profile, allergies: profile.allergies, conditions: profile.conditions }} cache={interactions} setCache={setInteractions} onBack={() => { setMedTab('All'); back(); }} say={say} />
   );
 
-  if (screen === 'doctorAccess') body = <DoctorAccess onBack={() => go('doctor')} say={say} />;
-  if (screen === 'activity') body = <ActivityLog onBack={() => go('profile')} />;
-  if (screen === 'security') body = <Security onBack={() => go('profile')} say={say} />;
-  if (screen === 'import') body = <ImportReadings onImport={importReadings} onBack={() => go('trends')} say={say} />;
-  if (screen === 'admin') body = <Admin onBack={() => go('profile')} say={say} />;
-  if (screen === 'messages') body = <Messages initial={msgTarget} onBack={() => go('profile')} say={say} />;
+  if (screen === 'doctorAccess') body = <DoctorAccess onBack={back} say={say} />;
+  if (screen === 'activity') body = <ActivityLog onBack={back} />;
+  if (screen === 'security') body = <Security onBack={back} say={say} />;
+  if (screen === 'import') body = <ImportReadings onImport={importReadings} onBack={back} say={say} />;
+  if (screen === 'admin') body = <Admin onBack={back} say={say} />;
+  if (screen === 'messages') body = <Messages initial={msgTarget} onBack={back} say={say} />;
 
   if (screen === 'doctor') body = (
-    <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={() => go('profile')} onAccess={() => go('doctorAccess')} say={say} />
+    <Doctor buildSnapshot={buildSnapshot} ownerName={user?.name || ''} onBack={back} onAccess={() => go('doctorAccess')} say={say} />
   );
 
   if (screen === 'trends') body = (
-    <Trends vitals={{ bp, sugar, temp, pulse, oxygen, resp }} life={life} symptoms={symptoms} meds={sorted} onBack={() => go('profile')} onImport={() => go('import')} />
+    <Trends vitals={{ bp, sugar, temp, pulse, oxygen, resp }} life={life} symptoms={symptoms} meds={sorted} onBack={back} onImport={() => go('import')} />
   );
 
   if (screen === 'documents') body = (
-    <Documents list={documents} setList={setDocuments} onBack={() => go('profile')} say={say} />
+    <Documents list={documents} setList={setDocuments} onBack={back} say={say} />
   );
 
   if (screen === 'lifestyle') body = (
-    <Lifestyle life={life} setLife={setLife} goals={lifeGoals} setGoals={setLifeGoals} checkins={checkins} setCheckins={setCheckins} onBack={() => go('profile')} say={say} />
+    <Lifestyle life={life} setLife={setLife} goals={lifeGoals} setGoals={setLifeGoals} checkins={checkins} setCheckins={setCheckins} onBack={back} say={say} />
   );
 
   if (screen === 'vaccines') body = (
-    <Vaccines list={vaccines} setList={setVaccines} onBack={() => go('profile')} say={say} />
+    <Vaccines list={vaccines} setList={setVaccines} onBack={back} say={say} />
   );
 
   if (screen === 'family') body = (
-    <Family ownerName={user?.name || ''} onBack={() => go('profile')} say={say} />
+    <Family ownerName={user?.name || ''} onBack={back} say={say} />
   );
 
   if (screen === 'journey') body = (
-    <Journey meds={sorted} vitals={{ bp, sugar, temp, pulse, oxygen, resp }} symptoms={symptoms} plan={plan} appts={appts} checkins={checkins} setCheckins={setCheckins} onBack={() => go('home')} say={say} />
+    <Journey meds={sorted} vitals={{ bp, sugar, temp, pulse, oxygen, resp }} symptoms={symptoms} plan={plan} appts={appts} checkins={checkins} setCheckins={setCheckins} onBack={back} say={say} />
   );
 
-  if (screen === 'plan') body = <CarePlan items={plan} setItems={setPlan} onBack={() => go('home')} say={say} />;
+  if (screen === 'plan') body = <CarePlan items={plan} setItems={setPlan} onBack={back} say={say} />;
 
-  if (screen === 'library') body = <Library onBack={() => go('profile')} />;
+  if (screen === 'library') body = <Library onBack={back} />;
 
-  if (screen === 'releases') body = <Releases onBack={() => go('profile')} />;
+  if (screen === 'releases') body = <Releases onBack={back} />;
 
-  if (screen === 'adherence') body = <Adherence meds={sorted} onBack={() => go('meds')} onLog={logDose} />;
+  if (screen === 'adherence') body = <Adherence meds={sorted} onBack={back} onLog={logDose} />;
 
-  if (screen === 'labs') body = <Labs list={labs} setList={setLabs} onBack={() => go('home')} say={say} />;
+  if (screen === 'labs') body = <Labs list={labs} setList={setLabs} onBack={back} say={say} />;
 
-  if (screen === 'symptoms') body = <Symptoms list={symptoms} setList={setSymptoms} onBack={() => go('home')} say={say} />;
+  if (screen === 'symptoms') body = <Symptoms list={symptoms} setList={setSymptoms} onBack={back} say={say} />;
 
   if (screen === 'appts') {
     const up = appts.filter((a) => a.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
@@ -965,7 +1006,7 @@ export default function App({ session }) {
     const list = tab === 'Upcoming' ? up : past;
     body = (
       <div>
-        <Top title="Appointments" onBack={() => go('home')} />
+        <Top title="Appointments" onBack={back} />
         <div className="flex mx-5 mb-3 rounded-xl bg-white p-1">
           {['Upcoming', 'Past'].map((t) => <button key={t} onClick={() => setTab(t)} className={`flex-1 rounded-lg py-1.5 text-sm ${tab === t ? 'bg-teal-600 text-white' : 'text-slate-600'}`}>{tr(t)}</button>)}
         </div>
@@ -998,7 +1039,7 @@ export default function App({ session }) {
     };
     body = (
       <div>
-        <Top title="Book Appointment" onBack={() => go('appts')} />
+        <Top title="Book Appointment" onBack={back} />
         <form onSubmit={save} className="px-5 md:max-w-lg md:mx-auto space-y-3">
           <Field label="Doctor" value={f.doctor || ''} onChange={(e) => setForm({ ...f, doctor: e.target.value })} />
           <Field label="Specialty" value={f.spec || ''} onChange={(e) => setForm({ ...f, spec: e.target.value })} />
@@ -1096,9 +1137,9 @@ export default function App({ session }) {
     );
   }
 
-  if (screen === 'history') body = <History profile={profile} setProfile={setProfile} list={rx} setList={setRx} record={record} onAddMeds={addFromRx} onBack={() => go('home')} say={say} />;
+  if (screen === 'history') body = <History profile={profile} setProfile={setProfile} list={rx} setList={setRx} record={record} onAddMeds={addFromRx} onBack={back} say={say} />;
 
-  if (screen === 'assistant') body = <Assistant chat={chat} setChat={setChat} record={record} question={question} onSent={() => setQuestion('')} onBack={() => go('home')} />;
+  if (screen === 'assistant') body = <Assistant chat={chat} setChat={setChat} record={record} question={question} onSent={() => setQuestion('')} onBack={back} />;
 
   if (screen === 'info') {
     const defs = {
@@ -1121,7 +1162,7 @@ export default function App({ session }) {
     };
     body = (
       <div>
-        <Top title={page} onBack={() => go('profile')} />
+        <Top title={page} onBack={back} />
         <div className="px-5">
           {fields ? (
             <form onSubmit={save} className="space-y-3">
@@ -1138,6 +1179,30 @@ export default function App({ session }) {
           ) : page === 'Settings' ? (
             <div className="space-y-5 md:max-w-lg md:mx-auto">
               {[
+                [tr('Reminders with the app closed', 'تنبيهات والتطبيق مقفول'), (
+                  <div className="space-y-2">
+                    {perm === 'denied' && <p className="rounded-lg bg-red-50 p-2 text-xs font-semibold text-red-700" dir="auto">{tr('Notifications are blocked for this site. Open the padlock next to the address, allow notifications, then come back and tap the button below.', 'الإشعارات مرفوضة للموقع ده. افتح أيقونة القفل جنب العنوان، اسمح بالإشعارات، وبعدها ارجع دوس الزرار اللي تحت.')}</p>}
+                    {bgPush !== 'on' && perm !== 'denied' && <p className="rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-800" dir="auto">{tr('This device is not registered yet, so nothing can arrive while the app is closed. Tap the button below once.', 'الجهاز ده مش مسجل لسه، فمفيش حاجة تقدر توصل والتطبيق مقفول. دوس الزرار اللي تحت مرة واحدة.')}</p>}
+                    <p className="text-xs text-slate-500">{tr('Turns on real push: the server checks your doses and messages on a schedule and the phone rings even if the app is not open.', 'بيشغّل إشعارات حقيقية: السيرفر بيشوف جرعاتك ورسائلك في مواعيد الفحص، والموبايل بيرن حتى لو التطبيق مش مفتوح.')}</p>
+                    {!pushSupported() ? <p className="text-sm text-slate-600">{tr('This browser does not support background push.', 'المتصفح ده مش بيدعم الإشعارات في الخلفية.')}</p> : (
+                      <button onClick={async () => {
+                        try {
+                          if (bgPush === 'on') { await disableBackgroundPush(); setBgPush('off'); say(tr('Background reminders off.', 'تنبيهات الخلفية اتقفلت.')); }
+                          else { await enableBackgroundPush(); setBgPush('on'); say(tr('Background reminders on.', 'تنبيهات الخلفية اتشغلت.')); }
+                        } catch (e) { say(e.code === 'denied' ? tr('Allow notifications from the browser first.', 'اسمح بالإشعارات من المتصفح الأول.') : tr('Could not turn it on.', 'مقدرتش أشغّلها.')); }
+                      }} className={`w-full rounded-xl py-3 text-sm font-semibold ${bgPush === 'on' ? 'bg-teal-600 text-white' : 'bg-teal-50 text-teal-800 ring-1 ring-teal-600'}`}>
+                        {bgPush === 'on' ? tr('On - tap to turn off', 'شغالة - دوس عشان تقفلها') : tr('Turn on background reminders', 'شغّل تنبيهات الخلفية')}
+                      </button>
+                    )}
+                    {pushSupported() && bgPush === 'on' && srvSub !== null && (
+                      <p className={`text-xs ${srvSub ? 'text-teal-700' : 'text-amber-800'}`}>
+                        {srvSub
+                          ? tr('This device is registered with the server, so reminders and messages can arrive with the app closed.', 'الجهاز ده مسجل على السيرفر، فالتنبيهات والرسائل تقدر توصل والتطبيق مقفول.')
+                          : tr('The browser has a subscription but the server does not see it. Turn the switch off and on again.', 'المتصفح عنده اشتراك بس السيرفر مش شايفه. اقفل الزرار وشغّله تاني.')}
+                      </p>
+                    )}
+                  </div>
+                )],
                 [tr('Appearance', 'المظهر'), (
                   <div className="grid grid-cols-3 gap-2">
                     {[['light', tr('Light', 'فاتح')], ['dark', tr('Dark', 'داكن')], ['auto', tr('Auto', 'تلقائي')]].map(([v, l]) => <button key={v} onClick={() => chooseTheme(v)} aria-pressed={theme === v} className={`rounded-xl py-2.5 text-sm font-semibold ${theme === v ? TEAL : 'bg-slate-100 text-slate-600'}`}>{l}</button>)}
@@ -1151,29 +1216,6 @@ export default function App({ session }) {
                 [tr('Language', 'اللغة'), (
                   <div className="grid grid-cols-2 gap-2">
                     {[['ar', 'العربية'], ['en', 'English']].map(([code, label]) => <button key={code} onClick={() => { if (LANG !== code) switchLang(); }} aria-pressed={LANG === code} className={`rounded-xl py-2.5 text-sm font-semibold ${LANG === code ? TEAL : 'bg-slate-100 text-slate-600'}`}>{label}</button>)}
-                  </div>
-                )],
-                [tr('Reminders with the app closed', 'تنبيهات والتطبيق مقفول'), (
-                  <div className="space-y-2">
-                    <p className="text-xs text-slate-500">{tr('Turns on real push: the server checks your doses on a schedule and the phone rings even if the app is not open. The app also checks the moment you open it, so a missed dose is not lost.', 'بيشغّل إشعارات حقيقية: السيرفر بيشوف جرعاتك في مواعيد الفحص، والموبايل بيرن حتى لو التطبيق مش مفتوح. وكمان التطبيق بيفحص أول ما تفتحه، فمفيش جرعة بتضيع.')}</p>
-                    {/iPhone|iPad|iPod/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{tr('On iPhone: add CareMate to the Home Screen first (Share > Add to Home Screen), then open it from there and turn this on. iOS only allows background reminders for installed apps.', 'على الآيفون: ضيف CareMate للشاشة الرئيسية الأول (مشاركة ← إضافة إلى الشاشة الرئيسية)، وبعدها افتحه من هناك وشغّل الزرار. الآيفون مابيسمحش بالتنبيهات في الخلفية غير للتطبيقات المضافة.')}</p>}
-                    {!pushSupported() ? <p className="text-sm text-slate-600">{tr('This browser does not support background push.', 'المتصفح ده مش بيدعم الإشعارات في الخلفية.')}</p> : (
-                      <button onClick={async () => {
-                        try {
-                          if (bgPush === 'on') { await disableBackgroundPush(); setBgPush('off'); say(tr('Background reminders off.', 'تنبيهات الخلفية اتقفلت.')); }
-                          else { await enableBackgroundPush(); setBgPush('on'); say(tr('Background reminders on.', 'تنبيهات الخلفية اتشغلت.')); }
-                        } catch (e) { say(e.code === 'denied' ? tr('Allow notifications from the browser first.', 'اسمح بالإشعارات من المتصفح الأول.') : tr('Could not turn it on.', 'مقدرتش أشغّلها.')); }
-                      }} className={`w-full rounded-xl py-3 text-sm font-semibold ${bgPush === 'on' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
-                        {bgPush === 'on' ? tr('On - tap to turn off', 'شغالة - دوس عشان تقفلها') : tr('Turn on background reminders', 'شغّل تنبيهات الخلفية')}
-                      </button>
-                    )}
-                    {pushSupported() && bgPush === 'on' && srvSub !== null && (
-                      <p className={`text-xs ${srvSub ? 'text-teal-700' : 'text-amber-800'}`}>
-                        {srvSub
-                          ? tr('This device is registered with the server, so reminders can arrive with the app closed.', 'الجهاز ده مسجل على السيرفر، فالتنبيهات تقدر توصل والتطبيق مقفول.')
-                          : tr('The browser has a subscription but the server does not see it. Turn the switch off and on again.', 'المتصفح عنده اشتراك بس السيرفر مش شايفه. اقفل الزرار وشغّله تاني.')}
-                      </p>
-                    )}
                   </div>
                 )],
                 [tr('Notifications', 'الإشعارات'), perm === 'default'
@@ -1225,7 +1267,7 @@ export default function App({ session }) {
     const items = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health library', 'library'], ['Health Goals', 'info'], ['شات', 'messages'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     body = (
       <div className="pb-28">
-        <Top title="Profile" onBack={() => go('home')} />
+        <Top title="Profile" onBack={back} />
         <div className="mx-5 rounded-2xl bg-white p-4 shadow-sm flex items-center gap-3">
           <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center text-xl font-bold text-blue-800">{user?.name?.[0]?.toUpperCase()}</div>
           <div className="min-w-0"><p className="font-semibold text-slate-800">{user?.name}</p><p className="text-sm text-slate-500">{user?.email}</p>
@@ -1245,6 +1287,19 @@ export default function App({ session }) {
   return (
     <div className="min-h-screen bg-slate-200">
       <div className="relative mx-auto max-w-md md:max-w-2xl lg:max-w-4xl min-h-screen bg-slate-50 text-slate-800 shadow-xl">
+        {banner && (
+          <button
+            onClick={() => { const t = banner.target; setBanner(null); setMsgTarget(t && t.id ? t : { kind: 'list' }); setScreen('messages'); }}
+            className="fixed inset-x-3 top-3 z-50 mx-auto flex max-w-md items-start gap-3 rounded-2xl bg-teal-700 px-4 py-3 text-start text-white shadow-lg"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-bold">{(banner.name || '?').trim()[0]}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold">{banner.name}</span>
+              <span dir="auto" className="block truncate text-xs text-teal-50">{banner.text}</span>
+            </span>
+            <span onClick={(e) => { e.stopPropagation(); setBanner(null); }} className="shrink-0 px-1 text-teal-100">✕</span>
+          </button>
+        )}
         {body}
         <footer dir="ltr" className={`print:hidden pt-2 text-center text-[10px] text-slate-400 ${showNav ? 'pb-24' : screen === 'assistant' ? 'pb-20' : 'pb-3'}`}>CareMate · by <span className="font-semibold text-slate-500">Mohamed Haytham</span></footer>
         {skipFor && (
