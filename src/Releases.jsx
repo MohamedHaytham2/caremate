@@ -4,9 +4,21 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.16';
+export const VERSION = '1.17';
 
 export const RELEASES = [
+  {
+    v: '1.17',
+    date: '2026-12-27',
+    title: ['A messages system that reads like a chat app', 'نظام رسائل بيتقرا زي أي شات'],
+    items: [
+      ['The messages list now has a search field, tabs with counts (all, unread, groups), an avatar for each conversation, the last message with who sent it, the time, a green badge for what you have not read, and a tick on your own last message', 'قائمة الرسائل بقى فيها بحث، وتابات بعدّادات (الكل، غير المقروءة، المجموعات)، وصورة لكل محادثة، وآخر رسالة ومين بعتها، والوقت، وشارة خضراء للي ماتقراش، وعلامة على آخر رسالة انت بعتها'],
+      ['Inside a conversation: day separators, one tick when your message is sent and two when the other side has read it, voice notes with a play button and their length, and the writing bar fixed at the bottom above the keyboard', 'جوه المحادثة: فاصل بين الأيام، وعلامة واحدة لما رسالتك تتبعت واتنين لما الطرف التاني يقراها، ورسائل صوتية بزرار تشغيل ومدتها، وشريط الكتابة ثابت تحت فوق الكيبورد'],
+      ['In the owner dashboard, messages are one clear row that opens a full screen: a searchable list of every conversation and group with the last message, its sender and its time, and tapping one opens the whole conversation in order with the sender and time on every message', 'في لوحة صاحب التطبيق، الرسائل بقت سطر واحد واضح بيفتح شاشة كاملة: قائمة قابلة للبحث لكل محادثة وجروب مع آخر رسالة ومين بعتها ووقتها، والضغط على واحدة بيفتح المحادثة كلها بالترتيب مع اسم صاحب كل رسالة ووقتها'],
+      ['The owner can read any conversation without a trace: it never marks the messages read for the two people, never clears their unread badge, and never shows them that he looked', 'صاحب التطبيق يقدر يقرا أي محادثة من غير أثر: مابيعلّمش الرسائل مقروءة عند الطرفين، ومابيمسحش شارة غير المقروء عندهم، ومابيوريهم إنه بص'],
+      ['Deleting a message and suspending or restoring an account sit in the conversation header, and every one of those actions is written to the change log', 'مسح رسالة وإيقاف أو رجوع حساب بقوا في رأس المحادثة، وكل واحدة من الإجراءات دي بتتسجل في سجل التغييرات'],
+    ],
+  },
   {
     v: '1.16',
     date: '2026-12-27',
