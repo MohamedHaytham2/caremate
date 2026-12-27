@@ -11,6 +11,36 @@ import { notifyUser } from './push.js';
 const MAX_TEXT = 2000;
 const MAX_MSGS = 300;
 const MAX_DIR = 6;
+const MAX_AUDIO_BYTES = 600 * 1024;
+const MAX_AUDIO_SEC = 120;
+const AUDIO_MIMES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac', 'audio/mpeg'];
+const audioKey = (id) => `cm:aud:${id}`;
+const seenKey = (id) => `cm:admseen:${id}`;
+
+// صوت الرسالة: بيتخزن في مفتاح لوحده، والرسالة بتحتفظ بالمعرّف والمدة بس
+async function saveAudio(userId, audio, where) {
+  if (!audio || typeof audio !== 'object') return null;
+  const mime = String(audio.mime || '').split(';')[0].trim().toLowerCase();
+  const b64 = String(audio.data || '');
+  const dur = Math.min(Math.max(Number(audio.dur) || 0, 0), MAX_AUDIO_SEC);
+  if (!AUDIO_MIMES.includes(mime) || !b64) return { error: 'invalid_input' };
+  const bytes = Math.floor((b64.length * 3) / 4);
+  if (bytes > MAX_AUDIO_BYTES) return { error: 'too_large' };
+  if (dur > MAX_AUDIO_SEC) return { error: 'too_long' };
+  const id = newId('a');
+  await set(audioKey(id), { ...where, from: userId, mime, dur, b64 });
+  return { id, mime, dur, size: bytes };
+}
+
+async function canPlay(user, admin, rec) {
+  if (admin) return true;
+  if (rec.pair) return String(rec.pair).split('|').includes(user.id);
+  if (rec.group) {
+    const g = await readGroup(rec.group);
+    return !!(g && g.members.includes(user.id));
+  }
+  return false;
+}
 const str = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max).trim() : '');
 const iso = () => new Date().toISOString();
 const pairOf = (a, b) => [String(a), String(b)].sort().join('|');
@@ -86,6 +116,7 @@ export async function handleMessages(req, res) {
         const members = [];
         for (const id of g.members) { const u = await get(`cm:user:${id}`); if (u) members.push(brief(u)); }
         if (q.get('peek')) return send(res, 200, { group: { id: g.id, name: g.name, owner: g.owner, members }, messages: g.messages, unread: groupUnread(g, user.id), me: user.id, admin });
+        if (admin && !isMember) { const lastG = g.messages[g.messages.length - 1]; if (lastG) await set(seenKey(g.id), lastG.at); }
         let changed = false;
         g.messages = g.messages.map((m) => {
           if (m.from !== user.id && !(m.readBy || []).includes(user.id)) { changed = true; return { ...m, readBy: [...(m.readBy || []), user.id] }; }
@@ -93,6 +124,15 @@ export async function handleMessages(req, res) {
         });
         if (changed) await set(grpKey(g.id), { ...g, updatedAt: Date.now() });
         return send(res, 200, { group: { id: g.id, name: g.name, owner: g.owner, members }, messages: g.messages, me: user.id, admin });
+      }
+
+      // صوت رسالة: نفس قواعد الوصول بتاعة الرسالة نفسها
+      if (q.get('audio')) {
+        const rec = await get(audioKey(str(q.get('audio'), 60)));
+        if (!rec) return send(res, 404, { error: 'not_found' });
+        if (!(await canPlay(user, admin, rec))) return send(res, 403, { error: 'forbidden' });
+        res.writeHead(200, { 'content-type': rec.mime, 'cache-control': 'private, max-age=3600', 'content-length': Buffer.from(rec.b64, 'base64').length });
+        return res.end(Buffer.from(rec.b64, 'base64'));
       }
 
       // دليل الحسابات: الاسم والإيميل بس، ومحدش يشوف نفسه
@@ -170,7 +210,9 @@ export async function handleMessages(req, res) {
           const t = await readThread(pair);
           const last = t.messages[t.messages.length - 1];
           if (!last) continue;
-          rows.push({ pair, a: ua ? brief(ua) : { id: a }, b: ub ? brief(ub) : { id: b }, last: { text: last.text.slice(0, 120), at: last.at, from: last.from }, count: t.messages.length, unreadA: unreadFor(t, a), unreadB: unreadFor(t, b) });
+          const seen = await get(seenKey(pair));
+          const fromU = last.from === a ? ua : ub;
+          rows.push({ pair, a: ua ? brief(ua) : { id: a }, b: ub ? brief(ub) : { id: b }, last: { text: last.text.slice(0, 120), at: last.at, from: last.from, fromName: String(fromU?.name || fromU?.email || '') }, count: t.messages.length, unseen: !seen || String(last.at) > String(seen), unreadA: unreadFor(t, a), unreadB: unreadFor(t, b) });
         }
         rows.sort((x, y) => String(y.last.at).localeCompare(String(x.last.at)));
         // كل المجموعات كمان، بنفس الشكل
@@ -182,7 +224,9 @@ export async function handleMessages(req, res) {
           const members = [];
           for (const id of g.members) { const u = await get(`cm:user:${id}`); if (u) members.push(brief(u)); }
           const last = g.messages[g.messages.length - 1];
-          groups.push({ id: g.id, name: g.name, owner: g.owner, members, last: last ? { text: last.text.slice(0, 120), at: last.at, from: last.from } : null, count: g.messages.length });
+          const seenG = await get(seenKey(g.id));
+          const lastU = last ? members.find((m) => m.id === last.from) : null;
+          groups.push({ id: g.id, name: g.name, owner: g.owner, members, last: last ? { text: last.text.slice(0, 120), at: last.at, from: last.from, fromName: String(lastU?.name || lastU?.email || '') } : null, count: g.messages.length, unseen: !!(last && (!seenG || String(last.at) > String(seenG))) });
         }
         groups.sort((x, y) => String(y.last?.at || '').localeCompare(String(x.last?.at || '')));
         return send(res, 200, { admin: true, conversations: rows, groups, accounts: (await accounts()).map(brief) });
@@ -208,6 +252,8 @@ export async function handleMessages(req, res) {
       if (!isParty && !admin) return send(res, 403, { error: 'forbidden' });
       const thread = await readThread(pair);
       if (q.get('peek')) return send(res, 200, { messages: thread.messages, unread: unreadFor(thread, user.id), admin });
+      // المسؤول فتح المحادثة: بنسجل إنه شافها
+      if (admin && !isParty) { const last = thread.messages[thread.messages.length - 1]; if (last) await set(seenKey(pair), last.at); }
       // تعليم المقروء لنفسي
       let changed = false;
       thread.messages = thread.messages.map((m) => {
@@ -222,7 +268,7 @@ export async function handleMessages(req, res) {
 
     if (req.method !== 'POST') return send(res, 405, { error: 'bad_request' });
     if (!String(req.headers['content-type'] || '').startsWith('application/json')) return send(res, 415, { error: 'bad_request' });
-    const body = await readJson(req, 8 * 1024);
+    const body = await readJson(req, 1200 * 1024);
     const action = str(body.action, 40) || 'send';
 
     // إجراءات المجموعات
@@ -253,16 +299,18 @@ export async function handleMessages(req, res) {
       const me = await get(`cm:user:${user.id}`);
       if (me && me.suspended) return send(res, 403, { error: 'suspended' });
       const text = str(body.text);
-      if (!text) return send(res, 400, { error: 'invalid_input' });
+      if (!text && !body.audio) return send(res, 400, { error: 'invalid_input' });
       if (limited(`grp:${user.id}`, 30, 60_000)) return send(res, 429, { error: 'too_many' });
-      const msg = { id: newId('m'), from: user.id, text, at: iso(), readBy: [user.id] };
+      const savedG = body.audio ? await saveAudio(user.id, body.audio, { group: g.id }) : null;
+      if (savedG && savedG.error) return send(res, 400, { error: savedG.error });
+      const msg = { id: newId('m'), from: user.id, text, at: iso(), readBy: [user.id], ...(savedG ? { audio: savedG } : {}) };
       g.messages = [...g.messages, msg];
       await saveGroup(g);
       await logEvent(user.id, 'message.sent', { group: g.name.slice(0, 40), id: msg.id });
       for (const id of g.members) {
         if (id === user.id) continue;
         await logEvent(id, 'message.received', { group: g.name.slice(0, 40), id: msg.id });
-        await notifyUser(id, { title: g.name.slice(0, 40), body: `${me?.name ? me.name + ': ' : ''}${text.slice(0, 110)}`, tag: `grp-${g.id}`, url: '/?messages=1' }).catch(() => {});
+        await notifyUser(id, { title: g.name.slice(0, 40), body: `${me?.name ? me.name + ': ' : ''}${text ? text.slice(0, 110) : '🎤 رسالة صوتية'}`, tag: `grp-${g.id}`, url: '/?messages=1' }).catch(() => {});
       }
       return send(res, 201, { message: msg });
     }
@@ -351,7 +399,8 @@ export async function handleMessages(req, res) {
     if (me && me.suspended) return send(res, 403, { error: 'suspended' });
     const to = str(body.to, 60);
     const text = str(body.text);
-    if (!to || !text) return send(res, 400, { error: 'invalid_input' });
+    if (!to) return send(res, 400, { error: 'invalid_input' });
+    if (!text && !body.audio) return send(res, 400, { error: 'invalid_input' });
     if (to === user.id) return send(res, 400, { error: 'invalid_input' });
     const other = await get(`cm:user:${to}`);
     if (!other) return send(res, 404, { error: 'not_found' });
@@ -359,13 +408,15 @@ export async function handleMessages(req, res) {
     if (limited(`dm:${user.id}`, 30, 60_000)) return send(res, 429, { error: 'too_many' });
 
     const pair = pairOf(user.id, to);
+    const saved = body.audio ? await saveAudio(user.id, body.audio, { pair }) : null;
+    if (saved && saved.error) return send(res, 400, { error: saved.error });
     const t = await readThread(pair);
-    const msg = { id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, from: user.id, text, at: iso(), readBy: [user.id] };
+    const msg = { id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, from: user.id, text, at: iso(), readBy: [user.id], ...(saved ? { audio: saved } : {}) };
     t.messages = [...t.messages, msg];
     await writeThread(pair, t);
     await logEvent(user.id, 'message.sent', { to: String(other.email || '').slice(0, 80), id: msg.id });
     await logEvent(to, 'message.received', { from: String(me?.email || '').slice(0, 80), id: msg.id });
-    await notifyUser(to, { title: String(me?.name || 'CareMate'), body: text.slice(0, 120), tag: `dm-${pair}`, url: '/?messages=1' }).catch(() => {});
+    await notifyUser(to, { title: String(me?.name || 'CareMate'), body: text ? text.slice(0, 120) : '🎤 رسالة صوتية', tag: `dm-${pair}`, url: '/?messages=1' }).catch(() => {});
     return send(res, 201, { message: msg, pair });
   } catch (e) {
     if (e.code === 'no_store') return send(res, 503, { error: 'store' });

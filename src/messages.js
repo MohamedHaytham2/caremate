@@ -12,8 +12,13 @@ export const directory = (q) => call(`/api/messages?dir=1&q=${encodeURIComponent
 export const recentContacts = () => call('/api/messages?recent=1');
 export const myConversations = () => call('/api/messages?list=1');
 export const threadWith = (id) => call(`/api/messages?with=${encodeURIComponent(id)}`);
-export const myUnread = () => myConversations().then((d) => (d.conversations || []).reduce((n, c) => n + (c.unread || 0), 0)).catch(() => 0);
-export const sendTo = (to, text) => post({ to, text });
+export const myUnread = async () => {
+  try {
+    const [dm, gr] = await Promise.all([myConversations(), myGroups()]);
+    return [...(dm.conversations || []), ...(gr.groups || [])].reduce((n, c) => n + (c.unread || 0), 0);
+  } catch { return 0; }
+};
+export const sendTo = (to, text, audio) => post({ to, text, ...(audio ? { audio } : {}) });
 
 export const adminConversations = () => call('/api/messages?all=1');
 export const adminThread = (pair) => call(`/api/messages?pair=${encodeURIComponent(pair)}`);
@@ -24,7 +29,7 @@ export const adminSuspend = (id, suspend) => post({ action: suspend ? 'suspend' 
 export const myGroups = () => call('/api/messages?groups=1');
 export const groupThread = (id) => call(`/api/messages?group=${encodeURIComponent(id)}`);
 export const createGroup = (name, members) => post({ action: 'group-create', name, members });
-export const groupSend = (group, text) => post({ action: 'group-send', group, text });
+export const groupSend = (group, text, audio) => post({ action: 'group-send', group, text, ...(audio ? { audio } : {}) });
 export const groupLeave = (group) => post({ action: 'group-leave', group });
 export const groupAdd = (group, id) => post({ action: 'group-add', group, id });
 export const groupRemove = (group, id) => post({ action: 'group-remove', group, id });

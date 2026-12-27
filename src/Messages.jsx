@@ -1,7 +1,7 @@
 // رسائل بين الحسابات ومجموعات: أي حساب يبعت لأي حساب، ويعمل جروب مع كذا حساب
 import { tr, LANG } from './i18n.js';
-import React, { useEffect, useState } from 'react';
-import { MessageSquare, Send, Search, ChevronLeft, Plus, User, Users, LogOut, X, Check } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { MessageSquare, Send, Search, ChevronLeft, Plus, User, Users, LogOut, X, Check, Mic } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
 import { directory, recentContacts, myConversations, myGroups, threadWith, sendTo, groupThread, createGroup, groupSend, groupLeave, groupAdd, groupRemove } from './messages.js';
 
@@ -21,6 +21,7 @@ export default function Messages({ onBack, say }) {
   const [meta, setMeta] = useState(null); // group info
   const [me, setMe] = useState('');
   const [text, setText] = useState('');
+  const secsRef = useRef(0);
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
@@ -43,6 +44,57 @@ export default function Messages({ onBack, say }) {
       const d = item.kind === 'group' ? await groupThread(item.id) : await threadWith(item.id);
       setMsgs(d.messages || []); setMe(d.me || ''); if (d.group) setMeta(d.group);
     } catch (e) { say(e.code === 'forbidden' ? tr('You are not part of this conversation.', 'انت مش طرف في المحادثة دي.') : tr('Could not open it.', 'مقدرتش أفتحها.')); }
+  };
+
+  const listRef = useRef(null);
+  const recRef = useRef(null);
+  const chunksRef = useRef([]);
+  const discardRef = useRef(false);
+  const timerRef = useRef(null);
+  const [recording, setRecording] = useState(false);
+  const [secs, setSecs] = useState(0);
+
+  useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [msgs, view]);
+
+  const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+
+  const stopTracks = () => { try { recRef.current?.stream?.getTracks?.().forEach((t) => t.stop()); } catch {} };
+
+  const startRec = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      mr.stream = stream;
+      chunksRef.current = [];
+      discardRef.current = false;
+      mr.ondataavailable = (e) => { if (e.data && e.data.size) chunksRef.current.push(e.data); };
+      mr.onstop = async () => {
+        stopTracks();
+        const duration = secsRef.current;
+        if (discardRef.current || duration < 1) { setRecording(false); return; }
+        const blob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' });
+        await uploadVoice(blob, duration);
+      };
+      recRef.current = mr;
+      setSecs(0); secsRef.current = 0;
+      mr.start();
+      setRecording(true);
+      timerRef.current = setInterval(() => { setSecs((s) => { const n = s + 1; secsRef.current = n; if (n >= 120) { try { recRef.current.stop(); } catch {} } return n; }); }, 1000);
+    } catch { say(tr('Microphone is not available.', 'المايك مش متاح.')); }
+  };
+  const stopRec = () => { clearInterval(timerRef.current); setRecording(false); try { recRef.current.stop(); } catch {} };
+  const cancelRec = () => { discardRef.current = true; clearInterval(timerRef.current); setRecording(false); try { recRef.current.stop(); } catch {} };
+
+  const uploadVoice = async (blob, duration) => {
+    setBusy(true);
+    try {
+      const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = rej; fr.readAsDataURL(blob); });
+      const audio = { data: b64, mime: (blob.type || 'audio/webm').split(';')[0], dur: duration };
+      if (open.kind === 'group') await groupSend(open.id, '', audio); else await sendTo(open.id, '', audio);
+      const d = open.kind === 'group' ? await groupThread(open.id) : await threadWith(open.id);
+      setMsgs(d.messages || []); if (d.group) setMeta(d.group);
+    } catch (e) { say(e.code === 'too_large' || e.code === 'too_long' ? tr('That voice message is too long.', 'الرسالة الصوتية طويلة زيادة.') : tr('Could not send the voice message.', 'مقدرتش أبعت الرسالة الصوتية.')); }
+    setBusy(false);
   };
 
   const send = async () => {
@@ -85,10 +137,13 @@ export default function Messages({ onBack, say }) {
 
   if (view === 'thread' && open) {
     const isOwner = meta?.owner === me;
+    const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
     return (
-      <div className="pb-28">
-        <Top title={open.kind === 'group' ? open.name : (open.name || tr('Conversation', 'محادثة'))} onBack={() => { setView('list'); setOpen(null); load(); }} />
-        <div className="px-5">
+      <div className="flex h-[100dvh] flex-col bg-slate-50">
+        <div className="shrink-0">
+          <Top title={open.kind === 'group' ? open.name : (open.name || tr('Conversation', 'محادثة'))} onBack={() => { setView('list'); setOpen(null); load(); }} />
+        </div>
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-3">
           {open.kind === 'group' ? (
             <div className="mb-2 rounded-2xl bg-white p-3 shadow-sm">
               <p className="flex items-center gap-2 text-xs font-semibold text-slate-600"><Users className="h-3.5 w-3.5 text-teal-600" /> {meta?.members?.length || 0} {tr('members', 'عضو')}</p>
@@ -115,19 +170,37 @@ export default function Messages({ onBack, say }) {
               const sender = open.kind === 'group' ? ((meta?.members || []).find((x) => x.id === m.from) || {}) : {};
               return (
                 <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[80%] rounded-2xl px-3 py-2 shadow-sm ${mine ? 'bg-teal-600 text-white' : 'bg-white text-slate-800'}`}>
+                  <div className={`max-w-[82%] rounded-2xl px-3 py-2 shadow-sm ${mine ? 'bg-teal-600 text-white' : 'bg-white text-slate-800'}`}>
                     {open.kind === 'group' && !mine && <p className="text-[10px] font-bold text-teal-700" dir="auto">{sender.name || sender.email || ''}</p>}
-                    <p dir="auto" className="whitespace-pre-wrap text-sm">{m.text}</p>
+                    {m.audio && (
+                      <div className="flex items-center gap-2">
+                        <audio controls preload="none" src={`/api/messages?audio=${m.audio.id}`} className="h-9 w-52 max-w-full" />
+                      </div>
+                    )}
+                    {m.audio && <p className={`text-[10px] ${mine ? 'text-teal-100' : 'text-slate-400'}`}>{tr('Voice message', 'رسالة صوتية')} · {mmss(m.audio.dur || 0)}</p>}
+                    {m.text && <p dir="auto" className="whitespace-pre-wrap text-sm">{m.text}</p>}
                     <p className={`mt-1 text-[10px] ${mine ? 'text-teal-100' : 'text-slate-400'}`}>{when(m.at)}</p>
                   </div>
                 </div>
               );
             })}
           </div>
-          <div className="mt-3 rounded-2xl bg-white p-3 shadow-sm">
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder={tr('Write a message', 'اكتب رسالة')} dir="auto" className="w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-teal-500" />
-            <button disabled={busy || !text.trim()} onClick={send} className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold disabled:opacity-50 ${TEAL}`}><Send className="h-4 w-4" /> {busy ? tr('Sending…', 'بيبعت…') : tr('Send', 'ابعت')}</button>
-          </div>
+        </div>
+        <div className="shrink-0 border-t border-slate-200 bg-white px-3 py-2" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
+          {recording ? (
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1 text-sm font-bold text-red-600"><span className="h-2 w-2 animate-pulse rounded-full bg-red-600" /> {mmss(secs)}</span>
+              <span className="flex-1 text-xs text-slate-500">{tr('Recording…', 'بيسجل…')}</span>
+              <button onClick={cancelRec} aria-label={tr('Cancel', 'إلغاء')} className="rounded-full bg-slate-100 p-2 text-slate-600"><X className="h-4 w-4" /></button>
+              <button onClick={stopRec} disabled={busy} aria-label={tr('Send voice message', 'ابعت الرسالة الصوتية')} className={`rounded-full p-2 text-white ${busy ? 'bg-teal-400' : 'bg-teal-600'}`}><Send className="h-4 w-4" /></button>
+            </div>
+          ) : (
+            <div className="flex items-end gap-2">
+              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} placeholder={tr('Write a message', 'اكتب رسالة')} dir="auto" className="max-h-28 min-h-[42px] flex-1 resize-none rounded-2xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-500" />
+              <button onClick={startRec} disabled={busy} aria-label={tr('Record a voice message', 'سجل رسالة صوتية')} className="rounded-full bg-slate-100 p-2.5 text-slate-600"><Mic className="h-5 w-5" /></button>
+              <button onClick={send} disabled={busy || !text.trim()} aria-label={tr('Send', 'ابعت')} className={`rounded-full p-2.5 text-white disabled:opacity-40 ${TEAL}`}><Send className="h-5 w-5" /></button>
+            </div>
+          )}
         </div>
       </div>
     );
