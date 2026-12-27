@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Users, Stethoscope, KeyRound, HardDrive, LogOut, Ban, Activity, Trash2, MessageSquare, Send, ChevronLeft } from 'lucide-react';
 import { TEAL, Top, Field } from './ui.jsx';
 import { adminState, adminActivate, adminStepDown, adminDeleteAccount, portalError } from './portal.js';
-import { threads, adminThread, adminSend } from './messages.js';
+import { adminConversations, adminThread, adminDeleteMessage, adminSuspend } from './messages.js';
 
 const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const kb = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -33,11 +33,11 @@ export default function Admin({ onBack, say }) {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [wipe, setWipe] = useState('');
-  const [threadRows, setThreadRows] = useState([]);
-  const [openThread, setOpenThread] = useState(null);
-  const [threadMsgs, setThreadMsgs] = useState([]);
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
+  const [convs, setConvs] = useState([]);
+  const [openPair, setOpenPair] = useState(null);
+  const [pairMsgs, setPairMsgs] = useState([]);
+  const [people, setPeople] = useState({});
+  const [working, setWorking] = useState(false);
 
   const load = async () => {
     try { setState(await adminState()); }
@@ -45,25 +45,26 @@ export default function Admin({ onBack, say }) {
   };
   useEffect(() => { load(); }, []);
 
-  const loadThreads = async () => { try { setThreadRows((await threads()).threads || []); } catch {} };
-  const openWith = async (row) => {
-    setOpenThread(row); setThreadMsgs([]);
-    try { setThreadMsgs((await adminThread(row.id)).messages || []); await loadThreads(); } catch { say(tr('Could not open the thread.', 'مقدرتش أفتح الخيط.')); }
+  const loadConvs = async () => { try { setConvs((await adminConversations()).conversations || []); } catch {} };
+  const openOne = async (pair) => {
+    setOpenPair(pair); setPairMsgs([]);
+    try { const d = await adminThread(pair); setPairMsgs(d.messages || []); setPeople(d.people || {}); await loadConvs(); }
+    catch { say(tr('Could not open the conversation.', 'مقدرتش أفتح المحادثة.')); }
   };
-  const reply = async () => {
-    const t = draft.trim();
-    if (!t || !openThread) return;
-    setSending(true);
-    try {
-      await adminSend(openThread.id, t);
-      setDraft('');
-      setThreadMsgs((await adminThread(openThread.id)).messages || []);
-      await loadThreads();
-      say(tr('Message sent.', 'الرسالة اتبعتت.'));
-    } catch { say(tr('Could not send.', 'مقدرتش أبعت.')); }
-    setSending(false);
+  const removeMsg = async (id) => {
+    if (!openPair) return;
+    setWorking(true);
+    try { await adminDeleteMessage(openPair, id); const d = await adminThread(openPair); setPairMsgs(d.messages || []); await loadConvs(); say(tr('Message deleted and recorded in the log.', 'الرسالة اتمسحت واتسجلت في السجل.')); }
+    catch { say(tr('Could not delete the message.', 'مقدرتش أمسح الرسالة.')); }
+    setWorking(false);
   };
-  useEffect(() => { if (state && state.admin) loadThreads(); }, [state]);
+  const setSuspend = async (id, suspend) => {
+    setWorking(true);
+    try { await adminSuspend(id, suspend); await load(); await loadConvs(); if (openPair) { const d = await adminThread(openPair); setPeople(d.people || {}); } say(suspend ? tr('Account suspended.', 'الحساب اتوقف.') : tr('Account restored.', 'الحساب رجع شغال.')); }
+    catch { say(tr('Could not change the account.', 'مقدرتش أغيّر الحساب.')); }
+    setWorking(false);
+  };
+  useEffect(() => { if (state && state.admin) loadConvs(); }, [state]);
 
   const activate = async (e) => {
     e.preventDefault();
@@ -154,56 +155,56 @@ export default function Admin({ onBack, say }) {
         </div>
 
         <div className="rounded-2xl bg-white p-4 shadow-sm">
-          <p className="mb-1 flex items-center gap-2 font-semibold text-slate-800"><MessageSquare className="h-4 w-4 text-teal-600" /> {tr('Messages', 'الرسائل')}</p>
-          {openThread ? (
+          <p className="mb-1 flex items-center gap-2 font-semibold text-slate-800"><MessageSquare className="h-4 w-4 text-teal-600" /> {tr('Messages between accounts', 'الرسائل بين الحسابات')}</p>
+          {openPair ? (
             <div>
-              <button onClick={() => { setOpenThread(null); setThreadMsgs([]); setDraft(''); }} className="mb-2 flex items-center gap-1 text-xs font-semibold text-teal-700"><ChevronLeft className="h-3.5 w-3.5" /> {tr('All conversations', 'كل المحادثات')}</button>
-              <p className="truncate text-sm font-medium text-slate-800" dir="auto">{openThread.name || tr('Account', 'حساب')}</p>
-              <p dir="ltr" className="truncate text-xs text-slate-500">{openThread.email}</p>
-              <div className="mt-2 max-h-72 space-y-2 overflow-y-auto">
-                {threadMsgs.length === 0 && <p className="py-3 text-center text-xs text-slate-400">{tr('No messages in this thread yet.', 'مفيش رسائل في الخيط ده لسه.')}</p>}
-                {threadMsgs.map((m) => (
-                  <div key={m.id} className={`rounded-xl p-2.5 ${m.from === 'admin' ? 'bg-teal-50' : 'bg-slate-50'}`}>
-                    <p className="text-[10px] font-semibold text-slate-500">{m.from === 'admin' ? tr('You (admin)', 'انت (مسؤول)') : tr('Account', 'الحساب')} · <span className="font-normal">{when(m.at)}</span>{m.from === 'user' && !m.readByAdmin ? <span className="ms-1 rounded-full bg-amber-100 px-1.5 text-[9px] font-bold text-amber-700">{tr('new', 'جديد')}</span> : null}</p>
+              <button onClick={() => { setOpenPair(null); setPairMsgs([]); }} className="mb-2 flex items-center gap-1 text-xs font-semibold text-teal-700"><ChevronLeft className="h-3.5 w-3.5" /> {tr('All conversations', 'كل المحادثات')}</button>
+              <div className="mb-2 space-y-1">
+                {Object.values(people).map((u) => (
+                  <div key={u.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-2 py-1.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-slate-800" dir="auto">{u.name || tr('Account', 'حساب')}{u.suspended ? <span className="ms-1 rounded-full bg-red-100 px-1.5 text-[9px] font-bold text-red-700">{tr('suspended', 'موقوف')}</span> : null}</p>
+                      <p dir="ltr" className="truncate text-[10px] text-slate-500">{u.email}</p>
+                    </div>
+                    <button disabled={working} onClick={() => setSuspend(u.id, !u.suspended)} className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${u.suspended ? 'bg-teal-600 text-white' : 'bg-red-50 text-red-600'}`}>{u.suspended ? tr('Restore', 'رجّعه') : tr('Suspend', 'وقفه')}</button>
+                  </div>
+                ))}
+              </div>
+              <div className="max-h-72 space-y-2 overflow-y-auto">
+                {pairMsgs.length === 0 && <p className="py-3 text-center text-xs text-slate-400">{tr('No messages in this conversation.', 'مفيش رسائل في المحادثة دي.')}</p>}
+                {pairMsgs.map((m) => (
+                  <div key={m.id} className="rounded-xl bg-slate-50 p-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[10px] font-semibold text-slate-500" dir="auto">{(people[m.from]?.name || people[m.from]?.email || tr('Account', 'حساب'))} · <span className="font-normal">{when(m.at)}</span></p>
+                      <button disabled={working} onClick={() => removeMsg(m.id)} aria-label={tr('Delete message', 'امسح الرسالة')} className="shrink-0 rounded-full bg-red-50 p-1 text-red-600"><Trash2 className="h-3 w-3" /></button>
+                    </div>
                     <p dir="auto" className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">{m.text}</p>
                   </div>
                 ))}
               </div>
-              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} placeholder={tr('Write to this account', 'اكتب للحساب ده')} dir="auto" className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-teal-500" />
-              <button disabled={sending || !draft.trim()} onClick={reply} className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold disabled:opacity-50 ${TEAL}`}><Send className="h-4 w-4" /> {sending ? tr('Sending…', 'بيبعت…') : tr('Send', 'ابعت')}</button>
             </div>
           ) : (
             <div>
-              <p className="mb-2 text-[11px] text-slate-400">{tr('Every account in the app, with its last message, its time and anything new. Tap one to read the whole history.', 'كل حساب في التطبيق، مع آخر رسالة ووقتها والجديد. دوس على حساب عشان تقرا الخيط كله.')}</p>
+              <p className="mb-2 text-[11px] text-slate-400">{tr('Every conversation between any two accounts, including ones you are not part of. Tap one to read it.', 'كل محادثة بين أي حسابين، حتى اللي انت مش طرف فيها. دوس على واحدة عشان تقراها.')}</p>
               <div className="divide-y divide-slate-100">
-                {s.rows.length === 0 && <p className="py-2 text-sm text-slate-500">{tr('No accounts yet.', 'مفيش حسابات لسه.')}</p>}
-                {[...s.rows].sort((a, b) => {
-                  const ta = threadRows.find((x) => x.id === a.id)?.lastAt || '';
-                  const tb = threadRows.find((x) => x.id === b.id)?.lastAt || '';
-                  if (ta && tb) return String(tb).localeCompare(String(ta));
-                  if (ta) return -1;
-                  if (tb) return 1;
-                  return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
-                }).map((r) => {
-                  const row = threadRows.find((x) => x.id === r.id) || { unread: 0, lastText: '', lastAt: null, lastFrom: null, count: 0 };
-                  return (
-                    <button key={r.id} onClick={() => openWith({ id: r.id, name: r.name, email: r.email })} className="flex w-full items-start justify-between gap-2 py-2 text-start">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm text-slate-800" dir="auto">{r.name || tr('Account', 'حساب')}{r.role === 'doctor' && <span className="ms-1 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">{tr('doctor', 'دكتور')}</span>}</p>
-                        <p dir="ltr" className="truncate text-xs text-slate-500">{r.email}</p>
-                        <p dir="auto" className="mt-0.5 truncate text-xs text-slate-500">{row.lastText ? `${row.lastFrom === 'admin' ? tr('You: ', 'انت: ') : ''}${row.lastText}` : tr('No messages yet', 'مفيش رسائل')}</p>
-                      </div>
-                      <div className="shrink-0 text-end">
-                        {row.unread > 0 && <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">{row.unread}</span>}
-                        {row.lastAt && <p className="mt-1 text-[10px] text-slate-400">{when(row.lastAt)}</p>}
-                      </div>
-                    </button>
-                  );
-                })}
+                {convs.length === 0 && <p className="py-2 text-sm text-slate-500">{tr('No conversations yet.', 'مفيش محادثات لسه.')}</p>}
+                {convs.map((c) => (
+                  <button key={c.pair} onClick={() => openOne(c.pair)} className="flex w-full items-start justify-between gap-2 py-2 text-start">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm text-slate-800" dir="auto">{(c.a.name || c.a.email || '—')} ↔ {(c.b.name || c.b.email || '—')}</p>
+                      <p dir="auto" className="mt-0.5 truncate text-xs text-slate-500">{c.last.text}</p>
+                      <p dir="ltr" className="truncate text-[10px] text-slate-400">{c.a.email} · {c.b.email}</p>
+                    </div>
+                    <div className="shrink-0 text-end">
+                      <p className="text-[10px] text-slate-400">{when(c.last.at)}</p>
+                      <p className="text-[10px] text-slate-400">{c.count} {tr('messages', 'رسالة')}</p>
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
           )}
-          <p className="mt-2 text-[11px] text-slate-400">{tr('Messages stay inside CareMate and never go by email. Each account sees only its own thread.', 'الرسائل بتفضل جوه CareMate ومابتتبعتش على الإيميل. كل حساب بيشوف خيطه هو بس.')}</p>
+          <p className="mt-2 text-[11px] text-slate-400">{tr('Messages never go by email. Every message deleted or account suspended from here is written to the change log with what was done and to whom.', 'الرسائل مابتتبعتش على الإيميل. أي رسالة تتمسح أو حساب يتوقف من هنا بيتسجل في سجل التغييرات باللي اتعمل ولمين.')}</p>
         </div>
 
         <div className="rounded-2xl bg-white p-4 shadow-sm">

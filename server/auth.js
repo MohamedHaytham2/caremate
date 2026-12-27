@@ -160,6 +160,9 @@ async function login(req, res, body) {
   // المحاولة الغلط بس هي اللي بتتحسب، والقفل مش بيتمدّد بالمحاولات المرفوضة
   if (!ok) { noteFailure(key, LOGIN_WINDOW); return bad(res, 401, 'bad_credentials'); }
 
+  // حساب موقوف من المسؤول: مابيدخلش
+  if (user.suspended) { resetLimit(key); return bad(res, 403, 'suspended'); }
+
   resetLimit(key);
   await indexUser(user.id);
   await logEvent(user.id, 'auth.login', {});
