@@ -171,7 +171,7 @@ export default function Admin({ onBack, say }) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[15px] font-semibold text-slate-800" dir="auto">{r.title}</span>
+                      <span className="line-clamp-2 text-[15px] font-semibold text-slate-800" dir="auto">{r.title}</span>
                       <span className="shrink-0 text-[11px] text-slate-400">{r.last ? when(r.last.at) : ''}</span>
                     </span>
                     <span className="mt-0.5 flex items-center justify-between gap-2">

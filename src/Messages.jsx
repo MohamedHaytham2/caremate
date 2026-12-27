@@ -13,7 +13,7 @@ export default function Messages({ onBack, say }) {
   const [dir, setDir] = useState([]);
   const [recent, setRecent] = useState([]);
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState('direct'); // direct | group
+  const [tab, setTab] = useState('all'); // direct | group
   const [picked, setPicked] = useState([]);
   const [gname, setGname] = useState('');
   const [open, setOpen] = useState(null); // {kind:'dm'|'group', id, name}
@@ -165,11 +165,16 @@ export default function Messages({ onBack, say }) {
           )}
           <div className="space-y-2">
             {msgs.length === 0 && <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm">{tr('No messages yet. Say hello.', 'مفيش رسائل لسه. ابدأ الكلام.')}</p>}
-            {msgs.map((m) => {
+            {msgs.map((m, idx) => {
               const mine = m.from === me;
               const sender = open.kind === 'group' ? ((meta?.members || []).find((x) => x.id === m.from) || {}) : {};
+              const day = m.at ? new Date(m.at).toDateString() : '';
+              const prevDay = idx > 0 && msgs[idx - 1].at ? new Date(msgs[idx - 1].at).toDateString() : '';
+              const readByOther = (m.readBy || []).some((x) => x !== me);
               return (
-                <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                <React.Fragment key={m.id}>
+                {day !== prevDay && <p className="my-2 text-center text-[11px] font-semibold text-slate-400">{new Date(m.at).toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' })}</p>}
+                <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[82%] rounded-2xl px-3 py-2 shadow-sm ${mine ? 'bg-teal-600 text-white' : 'bg-white text-slate-800'}`}>
                     {open.kind === 'group' && !mine && <p className="text-[10px] font-bold text-teal-700" dir="auto">{sender.name || sender.email || ''}</p>}
                     {m.audio && (
@@ -179,9 +184,13 @@ export default function Messages({ onBack, say }) {
                     )}
                     {m.audio && <p className={`text-[10px] ${mine ? 'text-teal-100' : 'text-slate-400'}`}>{tr('Voice message', 'رسالة صوتية')} · {mmss(m.audio.dur || 0)}</p>}
                     {m.text && <p dir="auto" className="whitespace-pre-wrap text-sm">{m.text}</p>}
-                    <p className={`mt-1 text-[10px] ${mine ? 'text-teal-100' : 'text-slate-400'}`}>{when(m.at)}</p>
+                    <p className={`mt-1 flex items-center gap-1 text-[10px] ${mine ? 'text-teal-100' : 'text-slate-400'}`}>
+                      {when(m.at)}
+                      {mine && <span className={readByOther ? 'text-white' : 'text-teal-200'}>{readByOther ? '✓✓' : '✓'}</span>}
+                    </p>
                   </div>
                 </div>
+                </React.Fragment>
               );
             })}
           </div>
@@ -300,29 +309,48 @@ export default function Messages({ onBack, say }) {
     );
   }
 
+  const listTerm = q.trim().toLowerCase();
+  const visible = rows
+    .filter((c) => (tab === 'unread' ? c.unread > 0 : tab === 'groups' ? c.kind === 'group' : true))
+    .filter((c) => !listTerm || `${c.name || ''} ${c.email || ''}`.toLowerCase().includes(listTerm));
+  const counts = { all: rows.length, unread: rows.filter((c) => c.unread > 0).length, groups: rows.filter((c) => c.kind === 'group').length };
   return (
     <div className="pb-28">
       <Top title={tr('Messages', 'الرسائل')} onBack={onBack} />
       <div className="space-y-3 px-5">
-        <button onClick={async () => { setView('new'); setQ(''); setPicked([]); setGname(''); setDir([]); try { setRecent((await recentContacts()).accounts || []); } catch { setRecent([]); } }} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${TEAL}`}><Plus className="h-4 w-4" /> {tr('New message or group', 'رسالة أو جروب جديد')}</button>
-        <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm">
-          {rows.length === 0 && <p className="p-6 text-center text-sm text-slate-400">{tr('No conversations yet.', 'مفيش محادثات لسه.')}</p>}
-          {rows.map((c) => (
-            <button key={c.kind + c.id} onClick={() => openThread(c)} className="flex w-full items-center gap-3 p-3 text-start">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">{c.kind === 'group' ? <Users className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />}</span>
+        <div className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 shadow-sm">
+          <Search className="h-4 w-4 text-slate-400" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search conversations', 'دوّر في المحادثات')} dir="auto" className="w-full bg-transparent text-sm outline-none" />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[['all', tr('All', 'الكل'), counts.all], ['unread', tr('Unread', 'غير مقروءة'), counts.unread], ['groups', tr('Groups', 'المجموعات'), counts.groups]].map(([k, l, n]) => (
+            <button key={k} onClick={() => setTab(k)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${tab === k ? 'bg-teal-600 text-white' : 'bg-white text-slate-600 shadow-sm'}`}>{l} <span className={tab === k ? 'text-teal-100' : 'text-slate-400'}>{n}</span></button>
+          ))}
+        </div>
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm">
+          {visible.length === 0 && <p className="p-6 text-center text-sm text-slate-400">{tr('No conversations yet.', 'مفيش محادثات لسه.')}</p>}
+          {visible.map((c) => (
+            <button key={c.kind + c.id} onClick={() => openThread(c)} className="flex w-full items-center gap-3 px-3 py-3 text-start active:bg-slate-50">
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ${c.kind === 'group' ? 'bg-teal-50 text-teal-700' : 'bg-slate-100 text-slate-600'}`}>
+                {c.kind === 'group' ? <Users className="h-5 w-5" /> : (c.name || c.email || '?').trim()[0]}
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold text-slate-800" dir="auto">{c.kind === 'group' ? c.name : (c.name || c.email)}</span>
-                  <span className="shrink-0 text-[10px] text-slate-400">{when(c.last?.at)}</span>
+                  <span className="truncate text-[15px] font-semibold text-slate-800" dir="auto">{c.kind === 'group' ? `${c.name} · ${c.members}` : (c.name || c.email)}</span>
+                  <span className="shrink-0 text-[11px] text-slate-400">{when(c.last?.at)}</span>
                 </span>
                 <span className="mt-0.5 flex items-center justify-between gap-2">
-                  <span dir="auto" className="truncate text-xs text-slate-500">{c.kind === 'group' ? (c.last?.mine ? `${tr('You: ', 'انت: ')}` : c.last?.fromName ? `${c.last.fromName}: ` : '') : (c.last?.mine ? `${tr('You: ', 'انت: ')}` : '')}{c.last?.text}</span>
+                  <span dir="auto" className="truncate text-[13px] text-slate-500">
+                    {c.last?.mine && <Check className="me-1 inline h-3.5 w-3.5 text-teal-600" />}
+                    {c.kind === 'group' && !c.last?.mine && c.last?.fromName ? `${c.last.fromName}: ` : ''}{c.last?.text}
+                  </span>
                   {c.unread > 0 && <span className="shrink-0 rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">{c.unread}</span>}
                 </span>
               </span>
             </button>
           ))}
         </div>
+        <button onClick={async () => { setView('new'); setQ(''); setPicked([]); setGname(''); setDir([]); try { setRecent((await recentContacts()).accounts || []); } catch { setRecent([]); } }} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${TEAL}`}><Plus className="h-4 w-4" /> {tr('New message or group', 'رسالة أو جروب جديد')}</button>
         <p className="text-[11px] text-slate-400">{tr('Messages stay inside CareMate and never go by email. Only the people in a conversation can read it.', 'الرسائل جوه CareMate ومابتتبعتش على الإيميل. اللي في المحادثة بس هما اللي يقدروا يقراوا.')}</p>
       </div>
     </div>
