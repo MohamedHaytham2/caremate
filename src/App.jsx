@@ -25,6 +25,7 @@ import Admin from './Admin.jsx';
 import Security, { ResetPassword, NewCodes } from './Security.jsx';
 import ImportReadings from './Import.jsx';
 import { enableBackgroundPush, disableBackgroundPush, backgroundState, pushSupported, tickNow, serverSubscribed } from './push.js';
+import { playDoseChime } from './sound.js';
 import ActivityLog from './Activity.jsx';
 import { adminState } from './portal.js';
 import Journey from './Journey.jsx';
@@ -238,6 +239,7 @@ export default function App({ session }) {
       let sent = {};
       try { sent = JSON.parse(localStorage.getItem('caremate2:notified')) || {}; } catch {}
       let changed = false;
+      let fired = false;
       for (const m of meds) {
         if (!m.time || !m.id) continue;
         if (m.freq === 'As needed') continue;
@@ -270,9 +272,11 @@ export default function App({ session }) {
         try {
           const reg = await navigator.serviceWorker?.getRegistration();
           if (reg) await reg.showNotification(title, options); else new Notification(title, options);
+          fired = true;
         } catch {}
       }
       if (changed) { try { localStorage.setItem('caremate2:notified', JSON.stringify(sent)); } catch {} }
+      if (fired) playDoseChime();
     };
     check();
     const timer = setInterval(check, 60 * 1000);
