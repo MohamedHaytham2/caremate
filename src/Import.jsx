@@ -1,6 +1,6 @@
 // استيراد قراءات من جهازك: ملف CSV أو JSON من ساعة أو تطبيق صحي، أو لزق البيانات.
 // بنقرا الملف ونعرض اللي فيه قبل أي حفظ، ومفيش حاجة بتتحفظ غير لما تأكد.
-import { tr } from './i18n.js';
+import { tr, fmtDate } from './i18n.js';
 import React, { useMemo, useState } from 'react';
 import { Upload, FileText, Check, AlertTriangle, Watch } from 'lucide-react';
 import { TEAL, Top } from './ui.jsx';
@@ -181,7 +181,7 @@ export default function Import({ onImport, onBack, say }) {
               <>
                 <div className="mt-2 max-h-40 overflow-auto rounded-xl bg-slate-50 p-2">
                   {parsed.readings.slice(0, 12).map((r, i) => (
-                    <p key={i} className="text-xs text-slate-600" dir="ltr">{r.date} · {KIND_LABEL[r.kind]} · {r.value}</p>
+                    <p key={i} className="text-xs text-slate-600" dir="ltr">{fmtDate(r.date)} · {KIND_LABEL[r.kind]} · {r.value}</p>
                   ))}
                   {total > 12 && <p className="mt-1 text-xs text-slate-400">+{total - 12}</p>}
                 </div>

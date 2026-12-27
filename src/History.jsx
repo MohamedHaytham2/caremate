@@ -106,7 +106,7 @@ export default function History({ profile, setProfile, list, setList, record, on
             </div>
             {rx.text && <p className="text-sm text-slate-600 whitespace-pre-wrap" dir="auto">{rx.text}</p>}
             {rx.file && (rx.file.startsWith('data:image')
-              ? <img src={rx.file} alt="Prescription" className="max-h-64 w-full object-contain rounded-xl bg-slate-50" />
+              ? <img src={rx.file} alt={tr('Prescription')} className="max-h-64 w-full object-contain rounded-xl bg-slate-50" />
               : <a href={rx.file} download="prescription.pdf" className="flex items-center gap-2 text-sm text-teal-700"><FileText className="w-4 h-4" /> {tr("Download PDF")}</a>)}
             {rx.file && (
               <button onClick={() => read(rx)} disabled={busy !== null} className="w-full rounded-xl border border-teal-600 text-teal-700 py-2.5 font-semibold flex items-center justify-center gap-2 disabled:opacity-50">
