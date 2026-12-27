@@ -24,7 +24,7 @@ import DoctorDesk, { DoctorInvite } from './DoctorDesk.jsx';
 import Admin from './Admin.jsx';
 import Security, { ResetPassword, NewCodes } from './Security.jsx';
 import ImportReadings from './Import.jsx';
-import { enableBackgroundPush, disableBackgroundPush, backgroundState, pushSupported } from './push.js';
+import { enableBackgroundPush, disableBackgroundPush, backgroundState, pushSupported, tickNow, serverSubscribed } from './push.js';
 import ActivityLog from './Activity.jsx';
 import { adminState } from './portal.js';
 import Journey from './Journey.jsx';
@@ -197,7 +197,11 @@ export default function App({ session }) {
   const [skipFor, setSkipFor] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [bgPush, setBgPush] = useState('off');
+  const [srvSub, setSrvSub] = useState(null);
   useEffect(() => { backgroundState().then(setBgPush).catch(() => setBgPush('off')); }, []);
+  useEffect(() => { serverSubscribed().then(setSrvSub).catch(() => setSrvSub(false)); }, [screen]);
+  // أول ما التطبيق يفتح: فحص فوري للجرعات المستحقة، عشان أي جرعة فاتت توصل بدل ما تستنى الفحص الدوري
+  useEffect(() => { if (screen !== 'splash') tickNow(); }, [screen]);
 
   // جاية من زرار "خدتها" في الإشعار: بنعلّم الجرعة إنها اتاخدت
   useEffect(() => {
@@ -1088,7 +1092,7 @@ export default function App({ session }) {
                 )],
                 [tr('Reminders with the app closed', 'تنبيهات والتطبيق مقفول'), (
                   <div className="space-y-2">
-                    <p className="text-xs text-slate-500">{tr('Turns on real push: the server checks your doses every 5 minutes and the phone rings even if the app is not open.', 'بيشغّل إشعارات حقيقية: السيرفر بيشوف جرعاتك كل ٥ دقايق والموبايل بيرن حتى لو التطبيق مش مفتوح.')}</p>
+                    <p className="text-xs text-slate-500">{tr('Turns on real push: the server checks your doses on a schedule and the phone rings even if the app is not open. The app also checks the moment you open it, so a missed dose is not lost.', 'بيشغّل إشعارات حقيقية: السيرفر بيشوف جرعاتك في مواعيد الفحص، والموبايل بيرن حتى لو التطبيق مش مفتوح. وكمان التطبيق بيفحص أول ما تفتحه، فمفيش جرعة بتضيع.')}</p>
                     {/iPhone|iPad|iPod/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{tr('On iPhone: add CareMate to the Home Screen first (Share > Add to Home Screen), then open it from there and turn this on. iOS only allows background reminders for installed apps.', 'على الآيفون: ضيف CareMate للشاشة الرئيسية الأول (مشاركة ← إضافة إلى الشاشة الرئيسية)، وبعدها افتحه من هناك وشغّل الزرار. الآيفون مابيسمحش بالتنبيهات في الخلفية غير للتطبيقات المضافة.')}</p>}
                     {!pushSupported() ? <p className="text-sm text-slate-600">{tr('This browser does not support background push.', 'المتصفح ده مش بيدعم الإشعارات في الخلفية.')}</p> : (
                       <button onClick={async () => {
@@ -1099,6 +1103,13 @@ export default function App({ session }) {
                       }} className={`w-full rounded-xl py-3 text-sm font-semibold ${bgPush === 'on' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
                         {bgPush === 'on' ? tr('On - tap to turn off', 'شغالة - دوس عشان تقفلها') : tr('Turn on background reminders', 'شغّل تنبيهات الخلفية')}
                       </button>
+                    )}
+                    {pushSupported() && bgPush === 'on' && srvSub !== null && (
+                      <p className={`text-xs ${srvSub ? 'text-teal-700' : 'text-amber-800'}`}>
+                        {srvSub
+                          ? tr('This device is registered with the server, so reminders can arrive with the app closed.', 'الجهاز ده مسجل على السيرفر، فالتنبيهات تقدر توصل والتطبيق مقفول.')
+                          : tr('The browser has a subscription but the server does not see it. Turn the switch off and on again.', 'المتصفح عنده اشتراك بس السيرفر مش شايفه. اقفل الزرار وشغّله تاني.')}
+                      </p>
                     )}
                   </div>
                 )],

@@ -44,3 +44,20 @@ export async function backgroundState() {
     return sub ? 'on' : 'off';
   } catch { return 'off'; }
 }
+
+// فحص فوري للحساب لما التطبيق يفتح: لو جرعة فاتت والفحص الدوري اتأخر، الإشعار بيوصل هنا
+export async function tickNow() {
+  try {
+    const r = await fetch('/api/push', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'tick' }) });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
+// هل السيرفر عنده اشتراك للجهاز ده؟ (الجهاز ممكن يبقى مشترك محليًا والسيرفر لأ)
+export async function serverSubscribed() {
+  try {
+    const r = await fetch('/api/push', { credentials: 'same-origin' });
+    const d = await r.json();
+    return !!d.subscribed;
+  } catch { return false; }
+}

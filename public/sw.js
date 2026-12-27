@@ -1,5 +1,5 @@
 /* CareMate PWA service worker. API requests are deliberately never cached. */
-const CACHE_NAME = 'caremate-shell-v3';
+const CACHE_NAME = 'caremate-shell-v4';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -51,6 +51,14 @@ self.addEventListener('push', (event) => {
     badge: '/icons/icon-192.png',
     tag: data.tag || 'caremate',
     renotify: true,
+    // مش ساكت: بنسيب الصوت لقناة الإشعارات في أندرويد (هو اللي بيتحكم في الصوت)،
+    // وبنضيف اهتزاز ومحاولة إبقاء الإشعار على الشاشة لحد ما يتقفل
+    silent: false,
+    vibrate: [300, 120, 300],
+    requireInteraction: true,
+    timestamp: Date.now(),
+    dir: 'rtl',
+    lang: 'ar',
     data: { medId: data.medId || '' },
     actions: data.medId ? [{ action: 'taken', title: 'خدتها' }] : [],
   }));
