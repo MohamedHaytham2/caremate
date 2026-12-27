@@ -269,11 +269,21 @@ export default function App({ session }) {
   useEffect(() => {
     try { window.history.replaceState({ cm: true, screen }, ''); } catch {}
   }, []);
+  // أول ما يدخل، بنخلي الرئيسية هي أول خطوة في التاريخ، فالرجوع من الرئيسية
+  // بيقفل التطبيق بدل ما يرجّعه لشاشة البداية
+  useEffect(() => {
+    if (session?.state !== 'in') return;
+    try {
+      const st = window.history.state || {};
+      if (!st.cm || st.screen === 'splash') window.history.replaceState({ cm: true, screen: 'home' }, '');
+    } catch {}
+  }, [session?.state]);
   useEffect(() => {
     const onPop = (e) => {
       const st = e.state || {};
-      if (st.cm && st.screen) { setScreen(st.screen); if (st.screen !== 'info') setPage(''); }
-      else setScreen(session?.state === 'in' ? 'home' : 'splash');
+      const signedIn = session?.state === 'in';
+      if (st.cm && st.screen && !(signedIn && st.screen === 'splash')) { setScreen(st.screen); if (st.screen !== 'info') setPage(''); }
+      else setScreen(signedIn ? 'home' : 'splash');
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
