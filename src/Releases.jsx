@@ -4,9 +4,20 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.12';
+export const VERSION = '1.13';
 
 export const RELEASES = [
+  {
+    v: '1.13',
+    date: '2026-12-27',
+    title: ['Dose reminders that reach you, and a sound you picked', 'تنبيهات الجرعات بتوصلك، وصوت من اختيارك'],
+    items: [
+      ['The dose reminder now has its own chime, shipped with the app: it plays once when a dose reminder actually fires, at a fixed sensible volume, and never on ordinary buttons', 'تنبيه الجرعة بقى ليه صوت خاص بيه جوه التطبيق: بيشتغل مرة واحدة لما تنبيه جرعة يطلع فعلاً، بمستوى صوت ثابت ومعقول، ومابيشتغلش على أي زرار عادي'],
+      ['The app checks your doses the moment you open it, so a dose that passed while the app was closed is not lost even if the scheduled check was late', 'التطبيق بيفحص جرعاتك أول ما تفتحه، فالجرعة اللي فاتت والتطبيق مقفول مابتضيعش حتى لو الفحص المجدول اتأخر'],
+      ['Settings now tells you the truth about this device: whether the server actually has its reminder registration, not just whether the browser does', 'الإعدادات بقت تقولك الحقيقة عن الجهاز ده: هل السيرفر عنده تسجيل التنبيهات فعلاً، مش بس المتصفح'],
+      ['The Android notification is a real one: own channel, vibration, not silent, and it stays on screen until you deal with it', 'الإشعار على أندرويد بقى إشعار حقيقي: قناته، واهتزاز، ومش ساكت، وبيقعد على الشاشة لحد ما تتعامل معاه'],
+    ],
+  },
   {
     v: '1.12',
     date: '2026-12-27',

@@ -266,6 +266,9 @@ export default function App({ session }) {
           tag: `dose-${m.id}`,
           renotify: true,
           requireInteraction: overdue,
+          silent: false,
+          vibrate: [300, 120, 300],
+          dir: 'rtl',
           data: { medId: String(m.id), day },
           actions: [{ action: 'taken', title: tr('I took it', 'خدتها') }],
         };
