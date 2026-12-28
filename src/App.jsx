@@ -1372,7 +1372,7 @@ export default function App({ session }) {
           </button>
         )}
         {body}
-        <footer dir="ltr" className={`print:hidden mt-auto pt-2 text-center text-[10px] text-slate-400 ${showNav ? 'pb-24' : screen === 'assistant' ? 'pb-20' : 'pb-3'}`}>CareMate · by <span className="font-semibold text-slate-500">Mohamed Haytham</span></footer>
+        <footer dir="ltr" className={`print:hidden mt-auto pt-2 text-center text-[10px] text-slate-400 ${showNav ? 'pb-24' : screen === 'assistant' ? 'pb-20' : 'pb-3'}`}>CareMate. <span className="font-semibold text-slate-500">MH©2027</span></footer>
         {skipFor && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setSkipFor(null)}>
             <div className="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
