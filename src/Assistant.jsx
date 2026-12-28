@@ -100,6 +100,13 @@ export default function Assistant({ chat, setChat, record, question, onSent, onB
     stopSpeaking(); unlockSpeech(); setMicOn(true);
   };
   const writing = hearing || pending > 0;
+  // عداد ثواني واضح وقت الانتظار: قبل كده الشاشة كانت بتقف من غير أي إشارة إن فيه حاجة بتحصل
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    if (!busy) { setWaited(0); return undefined; }
+    const id = setInterval(() => setWaited((w) => w + 1), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
 
   const sent = useRef(false);
   const send = async (q, spoken = false) => {
@@ -164,6 +171,7 @@ export default function Assistant({ chat, setChat, record, question, onSent, onB
           </p>
         ))}
         {writing && <p className="text-sm text-teal-600">{tr('Listening...', 'بسمعك...')}</p>}
+        {busy && !writing && <p className="text-sm text-teal-600">{tr('Thinking', 'بيفكر')} · {waited}s</p>}
         {busy && <p className="text-sm text-slate-400">...</p>}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div ref={end} className="h-20" />
