@@ -4,9 +4,24 @@ import React from 'react';
 import { Tag, Check } from 'lucide-react';
 import { Top } from './ui.jsx';
 
-export const VERSION = '1.18';
+export const VERSION = '2.0';
 
 export const RELEASES = [
+  {
+    v: '2.0',
+    date: '2026-12-28',
+    title: ['The big one: chats, the owner dashboard, and three new health tools', 'الإصدار الكبير: الشات، لوحة صاحب التطبيق، وتلات أدوات صحية جديدة'],
+    items: [
+      ['Chats are rebuilt: a chat row in the main list with the unread count, a list that looks like WhatsApp with the last message and its time, conversation threads with voice messages and groups, and a notification with a tone for every new message', 'الشات اتبنى من جديد: سطر «شات» في القائمة الرئيسية بعدد اللي ماتقراش، وليستة شبه واتساب فيها آخر رسالة ووقتها، ومحادثات فيها رسايل صوتية وجروبات، وإشعار ونغمة مع كل رسالة جديدة'],
+      ['The owner dashboard: accounts with last sign-in, last activity and messages, one written rule for what counts as new, active or inactive, a conversation browser that never marks a message as read for the two people, and account suspend and restore', 'لوحة صاحب التطبيق: الحسابات بآخر دخول وآخر نشاط وعدد الرسايل، وقاعدة مكتوبة واحدة معناها جديد ولا نشط ولا مش نشط، ومتصفح محادثات مابيعلمش الرسايل مقروءة على الطرفين، وإيقاف حساب ورجوعه'],
+      ['Medicine supply: the app knows how many units are left in the box, how many days that lasts, and warns you on the home screen before it runs out, with one tap to add a new box', 'علبة الدوا: التطبيق عارف كام وحدة باقية وكام يوم تكفي، وبيحذرك في الرئيسية قبل ما تخلص، وبضغطة واحدة تضيف علبة جديدة'],
+      ['Weekly summary: one screen with your average pressure and sugar, how many doses you actually took, the symptoms you logged, a plain sentence on what to fix, and saving each week into your account so you can compare', 'ملخص الأسبوع: شاشة واحدة فيها متوسط الضغط والسكر، وكام جرعة خدتها فعلاً، والأعراض اللي سجلتها، وجملة واضحة بتقولك تظبط إيه، وتقدر تحفظ كل أسبوع في حسابك وتقارن'],
+      ['Measurement reminders: set a time to measure your pressure, sugar or weight and it rings like a medicine reminder, even with the app closed', 'تذكيرات القياس: حدد وقت لقياس الضغط أو السكر أو الوزن، وهيرن زيه زي تذكير الدوا حتى والتطبيق مقفول'],
+      ['Notifications register themselves: after you sign in, the device registers with no button. The first permission is one tap, in the app itself, and if you allow it later it registers on its own', 'الإشعارات بتسجل نفسها: بعد ما تدخل، الجهاز بيتسجل من غير أي زرار. أول إذن بس هو دوسة واحدة جوه التطبيق، ولو سمحت بعدين بيسجل لوحده'],
+      ['Your doctor: invite a doctor and choose exactly what they see, they open their own account, every open shows in your change log, and you can stop it at any moment. The shared report also carries their instructions back to you', 'دكتورك: اعمل دعوة واختار بالظبط اللي يشوفه، بيفتح حساب خاص بيه، وكل مرة يفتح سجلك بتتسجل في سجل التغييرات، وتقدر توقفه في أي وقت. والتقرير المشترك بيرجعلك فيه تعليمات الدكتور'],
+      ['Fixes all over: one-language error messages instead of English glued to Arabic, no duplicate medicine at the same time, no future dates on past events, the same date format everywhere, labs and reminders in Arabic, a confirmation after import, an add-medicine button where there was a dead end, and the footer on every screen', 'تصليحات في كل حتة: رسايل الخطأ بلغة واحدة بدل إنجليزي ملزوق في عربي، ومفيش دوا مكرر في نفس الميعاد، ومفيش تاريخ مستقبلي لقياس أو موعد فات، وشكل التاريخ واحد في كل الشاشات، والتحاليل والتذكيرات بالعربي، وتأكيد بعد الاستيراد، وزرار إضافة دوا مكان الطريق المسدود، والفوتر في كل شاشة'],
+    ],
+  },
   {
     v: '1.18',
     date: '2026-12-27',
