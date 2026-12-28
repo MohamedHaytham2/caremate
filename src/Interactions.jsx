@@ -11,7 +11,7 @@ import { localCheck, keyFor, SEVERITY } from './interactions-data.js';
 const sevRank = { high: 0, moderate: 1, low: 2 };
 const label = (s) => (SEVERITY[s] ? (LANG === 'ar' ? SEVERITY[s].ar : SEVERITY[s].en) : s);
 
-export default function Interactions({ meds = [], record, cache, setCache, onBack, say }) {
+export default function Interactions({ meds = [], record, cache, setCache, onBack, onAdd, say }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const sig = useMemo(() => meds.map((m) => `${m.name}|${m.note || ''}`).sort().join('~'), [meds]);
@@ -63,6 +63,7 @@ export default function Interactions({ meds = [], record, cache, setCache, onBac
           <div className="rounded-2xl bg-white p-5 text-center shadow-sm">
             <Pill className="mx-auto w-6 h-6 text-teal-600" />
             <p className="mt-2 text-sm text-slate-600">{tr('Add at least two medicines and the check will compare them for you.', 'ضيف دواين على الأقل والفحص هيقارنهم لك.')}</p>
+            {onAdd && <button onClick={onAdd} className="mt-3 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white">{tr('Add a medicine', 'ضيف دوا')}</button>}
           </div>
         )}
 

@@ -1062,7 +1062,7 @@ export default function App({ session }) {
   );
 
   if (screen === 'interactions') body = (
-    <Interactions meds={sorted} record={{ profile, allergies: profile.allergies, conditions: profile.conditions }} cache={interactions} setCache={setInteractions} onBack={() => { setMedTab('All'); back(); }} say={say} />
+    <Interactions meds={sorted} record={{ profile, allergies: profile.allergies, conditions: profile.conditions }} cache={interactions} setCache={setInteractions} onBack={() => { setMedTab('All'); back(); }} onAdd={() => go('addMed')} say={say} />
   );
 
   if (screen === 'doctorAccess') body = <DoctorAccess onBack={back} say={say} />;
