@@ -98,13 +98,14 @@ export async function sendDirectMessage(fromId, toId, text, report, savedAudio) 
   if (!other) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
   const pair = pairOf(fromId, toId);
   const t = await readThread(pair);
-  const msg = { id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, from: fromId, text, at: iso(), readBy: [fromId], ...(savedAudio ? { audio: savedAudio } : {}) };
+  const msg = { id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, from: fromId, text, at: iso(), readBy: [fromId], deliveredBy: [fromId], ...(savedAudio ? { audio: savedAudio } : {}) };
   t.messages = [...t.messages, msg];
   await writeThread(pair, t);
   await noteMessage(fromId, msg.at);
   await logEvent(fromId, 'message.sent', { to: String(other.email || '').slice(0, 80), id: msg.id });
   await logEvent(toId, 'message.received', { from: String(me?.email || '').slice(0, 80), id: msg.id });
-  await notifyUser(toId, { title: String(me?.name || 'CareMate'), body: text ? text.slice(0, 120) : '🎤 رسالة صوتية', tag: `dm-${pair}`, url: `/?dm=${fromId}`, dir: 'rtl' }, report).catch(() => {});
+  // الإشعار بيتبعت بعد ما الرسالة تتحفظ، من غير ما نستنى خدمة الإشعارات: الرسالة تظهر للمرسل فورًا
+  notifyUser(toId, { title: String(me?.name || 'CareMate'), body: text ? text.slice(0, 120) : '🎤 رسالة صوتية', tag: `dm-${pair}`, url: `/?dm=${fromId}`, dir: 'rtl' }, report).catch(() => {});
   return msg;
 }
 
@@ -221,7 +222,24 @@ export async function handleMessages(req, res) {
           const t = await readThread(pair);
           const last = t.messages[t.messages.length - 1];
           if (!last) continue;
-          rows.push({ pair, with: u ? brief(u) : { id: other, name: '', email: '' }, last: { text: last.text.slice(0, 120), at: last.at, from: last.from, mine: last.from === user.id }, unread: unreadFor(t, user.id), count: t.messages.length });
+          // القائمة مفتوحة عند الطرف التاني = الرسايل وصلت جهازه، فبنعلّمها "وصلت"
+          let touched = false;
+          t.messages = t.messages.map((m) => {
+            if (m.from === user.id || (m.deliveredBy || []).includes(user.id)) return m;
+            touched = true;
+            return { ...m, deliveredBy: [...(m.deliveredBy || []), user.id] };
+          });
+          if (touched) await set(threadKey(pair), { messages: t.messages, updatedAt: Date.now() });
+          const mineLast = last.from === user.id;
+          rows.push({
+            pair, with: u ? brief(u) : { id: other, name: '', email: '' },
+            last: {
+              text: last.text.slice(0, 120), at: last.at, from: last.from, mine: mineLast,
+              read: mineLast ? (last.readBy || []).some((x) => x !== user.id) : false,
+              delivered: mineLast ? (last.deliveredBy || []).some((x) => x !== user.id) : false,
+            },
+            unread: unreadFor(t, user.id), count: t.messages.length,
+          });
         }
         rows.sort((a, b) => String(b.last.at).localeCompare(String(a.last.at)));
         return send(res, 200, { conversations: rows, me: brief(user) });
@@ -300,11 +318,15 @@ export async function handleMessages(req, res) {
         for (const p of parts) { const u = await get(`cm:user:${p}`); if (u) people[p] = brief(u); }
         return send(res, 200, { pair, messages: thread.messages, people, me: user.id, admin, readOnly: true });
       }
-      // تعليم المقروء لنفسي
+      // تعليم الوصول والمقروء لنفسي: وصلت (✓✓ رمادي) وقرأتها (✓✓ أزرق)
       let changed = false;
       thread.messages = thread.messages.map((m) => {
-        if (m.from !== user.id && !(m.readBy || []).includes(user.id)) { changed = true; return { ...m, readBy: [...(m.readBy || []), user.id] }; }
-        return m;
+        if (m.from === user.id) return m;
+        const got = (m.deliveredBy || []).includes(user.id);
+        const read = (m.readBy || []).includes(user.id);
+        if (got && read) return m;
+        changed = true;
+        return { ...m, deliveredBy: got ? m.deliveredBy : [...(m.deliveredBy || []), user.id], readBy: [...(m.readBy || []), user.id] };
       });
       if (changed) await set(threadKey(pair), { messages: thread.messages, updatedAt: Date.now() });
       const people = {};
