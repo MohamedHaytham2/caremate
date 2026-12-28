@@ -89,6 +89,25 @@ async function writeThread(pair, thread) {
 }
 const unreadFor = (thread, me) => (thread.messages || []).filter((m) => m.from !== me && !(m.readBy || []).includes(me)).length;
 
+
+// رسالة خاصة بين حسابين، في نفس المسار اللي التطبيق بيستخدمه: نفس الخيط ونفس الإشعار.
+// report اختياري، بيتحط فيه نتيجة خدمة الإشعارات (اتنين 201) عشان نقدر نقول إيه اللي حصل بالظبط.
+export async function sendDirectMessage(fromId, toId, text, report, savedAudio) {
+  const me = await get(`cm:user:${fromId}`);
+  const other = await get(`cm:user:${toId}`);
+  if (!other) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
+  const pair = pairOf(fromId, toId);
+  const t = await readThread(pair);
+  const msg = { id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, from: fromId, text, at: iso(), readBy: [fromId], ...(savedAudio ? { audio: savedAudio } : {}) };
+  t.messages = [...t.messages, msg];
+  await writeThread(pair, t);
+  await noteMessage(fromId, msg.at);
+  await logEvent(fromId, 'message.sent', { to: String(other.email || '').slice(0, 80), id: msg.id });
+  await logEvent(toId, 'message.received', { from: String(me?.email || '').slice(0, 80), id: msg.id });
+  await notifyUser(toId, { title: String(me?.name || 'CareMate'), body: text ? text.slice(0, 120) : '🎤 رسالة صوتية', tag: `dm-${pair}`, url: `/?dm=${fromId}`, dir: 'rtl' }, report).catch(() => {});
+  return msg;
+}
+
 export async function handleMessages(req, res) {
   try {
     const user = await currentUser(req);
@@ -435,18 +454,10 @@ export async function handleMessages(req, res) {
     if (other.suspended) return send(res, 403, { error: 'suspended' });
     if (limited(`dm:${user.id}`, 30, 60_000)) return send(res, 429, { error: 'too_many' });
 
-    const pair = pairOf(user.id, to);
-    const saved = body.audio ? await saveAudio(user.id, body.audio, { pair }) : null;
+    const saved = body.audio ? await saveAudio(user.id, body.audio, { pair: pairOf(user.id, to) }) : null;
     if (saved && saved.error) return send(res, 400, { error: saved.error });
-    const t = await readThread(pair);
-    const msg = { id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, from: user.id, text, at: iso(), readBy: [user.id], ...(saved ? { audio: saved } : {}) };
-    t.messages = [...t.messages, msg];
-    await writeThread(pair, t);
-    await noteMessage(user.id, msg.at);
-    await logEvent(user.id, 'message.sent', { to: String(other.email || '').slice(0, 80), id: msg.id });
-    await logEvent(to, 'message.received', { from: String(me?.email || '').slice(0, 80), id: msg.id });
-    await notifyUser(to, { title: String(me?.name || 'CareMate'), body: text ? text.slice(0, 120) : '🎤 رسالة صوتية', tag: `dm-${pair}`, url: `/?dm=${user.id}`, dir: 'rtl' }).catch(() => {});
-    return send(res, 201, { message: msg, pair });
+    const msg = await sendDirectMessage(user.id, to, text, null, saved);
+    return send(res, 201, { message: msg, pair: pairOf(user.id, to) });
   } catch (e) {
     if (e.code === 'no_store') return send(res, 503, { error: 'store' });
     console.error('messages', e);

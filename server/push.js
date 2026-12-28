@@ -171,8 +171,9 @@ async function sendDueFor(userId, now) {
 }
 
 // إشعار واحد لحساب واحد، بيستخدمه أي مسار محتاج ينبه صاحب الحساب (زي الرسائل)
-export async function notifyUser(userId, payload) {
+export async function notifyUser(userId, payload, report) {
   const sub = await get(subKey(userId));
+  if (report) report.subscription = !!sub;
   if (!sub) return false;
   const { publicKey, privateKey } = await keys();
   webpush.setVapidDetails('mailto:caremate@example.com', publicKey, privateKey);
@@ -180,10 +181,12 @@ export async function notifyUser(userId, payload) {
     const r = await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
     // بنسجل نتيجة خدمة الإشعارات عشان تبان في اللوج
     console.log('push accepted', userId, (r && r.statusCode) || 'ok');
+    if (report) { report.attempted = true; report.status = (r && r.statusCode) || 0; report.ok = true; }
     return true;
   } catch (e) {
     // بنسجل سبب الفشل عشان يبان في اللوج بدل ما يضيع
     console.error('push failed', userId, e.statusCode || e.message || 'error');
+    if (report) { report.attempted = true; report.status = e.statusCode || 0; report.ok = false; report.error = String(e.body || e.message || 'error').slice(0, 200); }
     if (e.statusCode === 404 || e.statusCode === 410) {
       await del(subKey(userId));
       await set(SUBS, ((await get(SUBS)) || []).filter((id) => id !== userId));
