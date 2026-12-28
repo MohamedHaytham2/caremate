@@ -274,7 +274,7 @@ export default function Admin({ onBack, say }) {
               </div>
               <div>
                 <p className="text-xl font-bold text-teal-700">{state.accounts.activeToday ?? 0}</p>
-                <p className="text-[11px] text-slate-500">{tr('active today', 'نشط النهاردة')}</p>
+                <p className="text-[11px] text-slate-500">{tr('active in 24h', 'نشط آخر ٢٤ ساعة')}</p>
               </div>
               <div>
                 <p className="text-xl font-bold text-slate-800">{state.accounts.messagesToday ?? '—'}</p>
@@ -311,6 +311,7 @@ export default function Admin({ onBack, say }) {
               );
             })}
           </div>
+          <p className="px-1 text-[11px] font-semibold text-slate-500">{tr('The rule: new = the account was created in the last 48 hours. Active = it signed in or was used in the last 7 days. Not active = its last activity is older than 7 days. Suspended = you stopped it from here.', 'القاعدة: جديد = الحساب اتعمل خلال آخر ٤٨ ساعة · نشط = دخل أو استخدم التطبيق خلال آخر ٧ أيام · مش نشط = آخر نشاط ليه أقدم من ٧ أيام · موقوف = إنت وقفته من هنا.')}</p>
           <p className="px-1 text-[11px] text-slate-400">{tr('Latest 60 accounts, newest first. Counts are written as they happen, so an account with no messages yet shows 0. A dash means the number was not recorded for that account.', 'آخر ٦٠ حساب، الأحدث الأول. الأرقام بتتكتب وقت حدوثها، فالحساب اللي مبعتش بيتكتب له ٠. والشرطة معناها الرقم مش متسجل للحساب ده.')}</p>
         </div>
       </div>
