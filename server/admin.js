@@ -65,21 +65,40 @@ async function stats() {
   });
   rows.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 
+  // آخر دخول: لو الحساب مش مسجّل عليه، بنجيبه من سجل التغييرات (auth.login) - دليل حقيقي مش تخمين.
+  // حسابات دخلت قبل ما نسجّل الحقل ده ومفيش عندها حدث login في السجل تفضل بشرطة، وده مقصود.
+  await Promise.all(rows.map(async (r) => {
+    if (r.lastLoginAt) return;
+    try {
+      const log = (await get(`cm:audit:${r.id}`)) || [];
+      const hit = log.find((e) => e && e.event === 'auth.login' && e.at);
+      if (hit) r.lastLoginAt = hit.at;
+    } catch {}
+  }));
+
   // عدد الرسايل وآخر رسالة لكل حساب، ورسايل النهاردة
   await backfillStats();
   const stats = await messageStats(rows.map((r) => r.id));
-  const today = new Date().toISOString().slice(0, 10);
-  const dayStart = Date.parse(`${today}T00:00:00.000Z`);
+  // نافذة واحدة واضحة بدل حدود اليوم: جديد = اتعمل خلال ٤٨ ساعة، نشط = فيه نشاط خلال ٧ أيام،
+  // مش نشط = آخر نشاط أقدم من كده. مفيش منطقة زمنية داخلة في الحساب، فالحكم واحد في أي وقت.
+  const now = Date.now();
+  const NEW_MS = 48 * 60 * 60 * 1000;
+  const ACTIVE_MS = 7 * DAY;
   let activeToday = 0;
   rows.forEach((r) => {
     const m = stats[r.id] || { sent: null, lastSentAt: null };
     r.sent = m.sent;
     r.lastSentAt = m.lastSentAt;
-    const seen = Math.max(Date.parse(r.lastActiveAt || '') || 0, Date.parse(r.lastLoginAt || '') || 0);
-    r.activeToday = seen >= dayStart;
+    const seen = Math.max(
+      Date.parse(r.lastActiveAt || '') || 0,
+      Date.parse(r.lastLoginAt || '') || 0,
+      Date.parse(r.lastSentAt || '') || 0,
+    );
+    r.seenAt = seen ? new Date(seen).toISOString() : null;
+    r.activeToday = seen >= now - DAY;
     if (r.activeToday) activeToday += 1;
     const created = Date.parse(r.createdAt || '') || 0;
-    r.state = r.suspended ? 'suspended' : !created || Date.now() - created < 24 * 60 * 60 * 1000 ? 'new' : r.activeToday ? 'active' : 'idle';
+    r.state = r.suspended ? 'suspended' : created && now - created < NEW_MS ? 'new' : seen && now - seen < ACTIVE_MS ? 'active' : 'idle';
   });
   const todayMessages = await messagesToday();
 
