@@ -102,3 +102,19 @@ export async function serverSubscribed() {
     return !!d.subscribed;
   } catch { return false; }
 }
+
+// تسجيل تلقائي من غير أي زرار: لو المتصفح سامح بالإشعارات خلاص، بنسجل الجهاز
+// على السيرفر أول ما التطبيق يفتح أو بعد الدخول. لو لسه مش قرر، بنرجع 'ask'
+// عشان الشاشة تعرض طلب واحد صغير، لأن المتصفح لازم أول إذن ييجي من دوسة.
+export async function autoRegisterPush() {
+  try {
+    if (!pushSupported() || typeof Notification === 'undefined') return 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    if (Notification.permission !== 'granted') return 'ask';
+    try { if (await serverSubscribed()) return 'already'; } catch {}
+    await enableBackgroundPush();
+    return 'registered';
+  } catch (e) {
+    return (e && e.code) || 'failed';
+  }
+}
