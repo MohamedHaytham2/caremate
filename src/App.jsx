@@ -218,6 +218,11 @@ export default function App({ session }) {
   const [chat, setChat] = useLocal('chat', []);
   const [interactions, setInteractions] = useLocal('interactions', null);
   const [weeklies, setWeeklies] = useLocal('weeklies', []);
+  // تذكيرات القياس: نفس فكرة تذكير الدوا، بس للضغط والسكر والوزن
+  const [checks, setChecks] = useLocal('checks', []);
+  const [checkLog, setCheckLog] = useLocal('checkLog', {});
+  const [cKind, setCKind] = useState('bp');
+  const [cTime, setCTime] = useState('08:00');
   const [checkins, setCheckins] = useLocal('checkins', {});
   const [ask, setAsk] = useState('');
   const [question, setQuestion] = useState('');
@@ -992,6 +997,32 @@ export default function App({ session }) {
               </div>
             </div>
           ))}
+        </div>
+        <div className="px-5 mt-5">
+          <p className="mb-2 font-semibold text-slate-800">{tr('Measurement reminders', 'تذكيرات القياس')}</p>
+          <div className="space-y-2">
+            {checks.map((c) => (
+              <div key={c.id} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
+                <span className="w-16 text-sm font-semibold text-slate-700">{fmt12(c.time)}</span>
+                <div className="flex-1">
+                  <p className="font-medium text-slate-800">{c.kind === 'sugar' ? tr('Blood sugar', 'سكر الدم') : c.kind === 'weight' ? tr('Weight', 'الوزن') : tr('Blood pressure', 'ضغط الدم')}</p>
+                  {checkLog[`${c.id}@${today()}`] && <p className="text-xs text-teal-700">{tr('Done today', 'اتعمل النهارده')}</p>}
+                </div>
+                <button onClick={() => { setCheckLog({ ...checkLog, [`${c.id}@${today()}`]: true }); say(tr('Marked for today', 'اتعلم للنهارده')); }} className="rounded-full bg-teal-600 px-3 py-1 text-xs font-semibold text-white">{tr('Done', 'تم')}</button>
+                <button onClick={() => setChecks(checks.filter((x) => x.id !== c.id))} aria-label={tr('Delete', 'مسح')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            ))}
+            {checks.length === 0 && <p className="rounded-xl bg-white p-3 text-sm text-slate-500">{tr('Add a reminder to measure your pressure or sugar at a set time. It rings like a medicine reminder, even with the app closed.', 'ضيف تذكير لقياس الضغط أو السكر في وقت محدد، وهيرن زيه زي تذكير الدوا حتى والتطبيق مقفول.')}</p>}
+            <form onSubmit={(e) => { e.preventDefault(); if (!cTime) return; setChecks([...checks, { id: Date.now(), kind: cKind, time: cTime }]); say(tr('Reminder saved', 'التذكير اتحفظ')); }} className="flex gap-2">
+              <select value={cKind} onChange={(e) => setCKind(e.target.value)} className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                <option value="bp">{tr('Blood pressure', 'ضغط الدم')}</option>
+                <option value="sugar">{tr('Blood sugar', 'سكر الدم')}</option>
+                <option value="weight">{tr('Weight', 'الوزن')}</option>
+              </select>
+              <input type="time" value={cTime} onChange={(e) => setCTime(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+              <button className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white">{tr('Add', 'ضيف')}</button>
+            </form>
+          </div>
         </div>
         <div className="px-5 mt-4 space-y-2">
           <button onClick={() => go('scan')} className="w-full rounded-xl border border-teal-600 py-3 font-semibold text-teal-700 flex items-center justify-center gap-2"><ScanLine className="w-5 h-5" /> {tr('Scan a medicine box', 'امسح علبة دوا')}</button>
