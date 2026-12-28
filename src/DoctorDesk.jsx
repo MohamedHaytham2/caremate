@@ -3,7 +3,7 @@
 import { tr, LANG, fmtDate } from './i18n.js';
 import React, { useEffect, useState } from 'react';
 import { Stethoscope, LogOut, ChevronLeft, ChevronRight, Clock, ShieldCheck, Send, User, FileText, RefreshCw, AlertTriangle } from 'lucide-react';
-import { TEAL, Top, Field } from './ui.jsx';
+import { TEAL, Top, Field, Footer } from './ui.jsx';
 import { inviteInfo, acceptInvite, doctorDesk, doctorPatient, doctorNote, portalError, SHARE_SCOPES } from './portal.js';
 
 const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -36,7 +36,7 @@ export function DoctorInvite({ token }) {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <div className="mx-auto min-h-screen max-w-md bg-slate-50 px-5 py-8 text-slate-800 shadow-xl">
+      <div className="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 px-5 py-8 text-slate-800 shadow-xl">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600 text-white"><Stethoscope className="h-6 w-6" /></div>
           <div>
@@ -70,6 +70,7 @@ export function DoctorInvite({ token }) {
           </>
         )}
         {!info && !err && <p className="mt-6 text-sm text-slate-500">{tr('Loading the invitation…', 'بيحمّل الدعوة…')}</p>}
+        <Footer />
       </div>
     </div>
   );
@@ -166,7 +167,7 @@ export default function DoctorDesk({ user, onLogout }) {
   if (open) {
     return (
       <div className="min-h-screen bg-slate-100">
-        <div className="mx-auto min-h-screen max-w-md bg-slate-50 pb-10 text-slate-800 shadow-xl md:max-w-2xl">
+        <div className="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 pb-10 text-slate-800 shadow-xl md:max-w-2xl">
           <Top title="Patient record" onBack={() => { setOpen(null); setView(null); }} right={<button onClick={() => openPatient(open)} aria-label={tr('Refresh')} className="rounded-full bg-white p-2 shadow-sm ring-1 ring-slate-200"><RefreshCw className="h-4 w-4 text-teal-700" /></button>} />
           <div className="space-y-3 px-5">
             {err && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{err}</p>}
@@ -204,7 +205,7 @@ export default function DoctorDesk({ user, onLogout }) {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <div className="mx-auto min-h-screen max-w-md bg-slate-50 pb-10 text-slate-800 shadow-xl md:max-w-2xl">
+      <div className="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 pb-10 text-slate-800 shadow-xl md:max-w-2xl">
         <div className="flex items-center justify-between px-5 pb-3 pt-6">
           <div className="flex items-center gap-2">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white"><Stethoscope className="h-5 w-5" /></div>
@@ -232,6 +233,7 @@ export default function DoctorDesk({ user, onLogout }) {
           ))}
           {patients && patients.some((p) => !p.active) && <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {tr('Records that say "Access ended" are closed by the patient or expired. They cannot be opened.', 'السجلات اللي مكتوب عليها "الوصول انتهى" المريض قفلها أو مدتها خلصت. مش بتتفتح.')}</p>}
         </div>
+        <Footer />
       </div>
     </div>
   );
