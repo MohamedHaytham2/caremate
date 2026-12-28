@@ -18,13 +18,14 @@ import Releases, { VERSION } from './Releases.jsx';
 import CarePlan, { planSummary, dueOn, isDone as planDone, today as planToday } from './CarePlan.jsx';
 import Scan from './Scan.jsx';
 import Interactions from './Interactions.jsx';
+import Weekly from './Weekly.jsx';
 import Doctor from './Doctor.jsx';
 import DoctorAccess from './DoctorAccess.jsx';
 import DoctorDesk, { DoctorInvite } from './DoctorDesk.jsx';
 import Admin from './Admin.jsx';
 import Security, { ResetPassword, NewCodes } from './Security.jsx';
 import ImportReadings from './Import.jsx';
-import { enableBackgroundPush, disableBackgroundPush, backgroundState, pushSupported, tickNow, serverSubscribed } from './push.js';
+import { enableBackgroundPush, disableBackgroundPush, backgroundState, pushSupported, tickNow, serverSubscribed, autoRegisterPush } from './push.js';
 import { playDoseChime } from './sound.js';
 import ActivityLog from './Activity.jsx';
 import { adminState } from './portal.js';
@@ -216,6 +217,7 @@ export default function App({ session }) {
   const [rx, setRx] = useLocal('rx', []);
   const [chat, setChat] = useLocal('chat', []);
   const [interactions, setInteractions] = useLocal('interactions', null);
+  const [weeklies, setWeeklies] = useLocal('weeklies', []);
   const [checkins, setCheckins] = useLocal('checkins', {});
   const [ask, setAsk] = useState('');
   const [question, setQuestion] = useState('');
@@ -264,6 +266,16 @@ export default function App({ session }) {
       return;
     }
     if (!user || !user.id) setUser(session.user);
+  }, [session?.state, session?.user?.id]);
+
+  // تسجيل الإشعارات تلقائي: أول ما الحساب يبقى داخل، لو الإذن متسمح بيه من قبل
+  // بنسجل الجهاز من غير أي زرار. ولو لسه مش قرر، بنعرض طلب واحد صغير فوق.
+  const [pushAsk, setPushAsk] = useState(null);
+  useEffect(() => {
+    if (session?.state !== 'in') return;
+    let alive = true;
+    autoRegisterPush().then((r) => { if (alive) { setPushAsk(r === 'ask' ? 'ask' : null); if (r === 'registered') setSrvSub(true); } });
+    return () => { alive = false; };
   }, [session?.state, session?.user?.id]);
 
   // هل الحساب ده مسؤول التطبيق؟ بنسأل مرة واحدة بعد الدخول
@@ -716,6 +728,15 @@ export default function App({ session }) {
           </button>
         </div>
         {session?.offline && <p className="md:col-span-2 mx-5 mt-3 rounded-xl bg-amber-50 p-2 text-xs text-amber-800">{tr('No internet: changes are saved on this device and sync when you are back online.', 'مفيش إنترنت: التغييرات محفوظة على الجهاز وهتتزامن لما النت يرجع.')}</p>}
+        {pushAsk === 'ask' && session?.state === 'in' && (
+          <div className="md:col-span-2 mx-5 mt-3 rounded-xl bg-teal-50 p-3 ring-1 ring-teal-200">
+            <p className="text-sm font-semibold text-teal-900" dir="auto">{tr('Turn on notifications so your medicine and messages reach you with the app closed.', 'شغّل الإشعارات عشان الدوا والرسايل توصلك والتطبيق مقفول.')}</p>
+            <div className="mt-2 flex gap-2">
+              <button onClick={async () => { try { await enableBackgroundPush(); setPushAsk(null); setSrvSub(true); say(tr('Notifications are on.', 'الإشعارات اتشغلت.')); } catch { setPushAsk(null); } }} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white">{tr('Turn on', 'شغّلها')}</button>
+              <button onClick={() => setPushAsk(null)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600">{tr('Not now', 'مش دلوقتي')}</button>
+            </div>
+          </div>
+        )}
         {session?.locked && <p className="md:col-span-2 mx-5 mt-3 rounded-xl bg-rose-50 p-2 text-xs text-rose-800">{tr('Your account data could not be read from the server, so nothing is being saved right now - this protects what is already stored. Try again in a few minutes.', 'مش قادرين نقرا بيانات حسابك من السيرفر، فمفيش حاجة بتتحفظ دلوقتي - ده عشان منضيّعش اللي متخزن. جرّب تاني بعد شوية.')}</p>}
         <form onSubmit={(e) => { e.preventDefault(); setQuestion(ask.trim()); setAsk(''); go('assistant'); }} className="md:col-span-2 mx-5 mt-5 rounded-3xl border border-teal-100 bg-gradient-to-b from-teal-50 to-white p-4 shadow-sm">
           <div className="flex items-center gap-3">
@@ -1061,6 +1082,8 @@ export default function App({ session }) {
     />
   );
 
+  if (screen === 'weekly') body = <Weekly meds={sorted} bp={bp} sugar={sugar} symptoms={symptoms} profile={profile} weeklies={weeklies} setWeeklies={setWeeklies} onBack={back} say={say} />;
+
   if (screen === 'interactions') body = (
     <Interactions meds={sorted} record={{ profile, allergies: profile.allergies, conditions: profile.conditions }} cache={interactions} setCache={setInteractions} onBack={() => { setMedTab('All'); back(); }} onAdd={() => go('addMed')} say={say} />
   );
@@ -1399,7 +1422,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const allItems = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Health library', 'library'], ['Health Goals', 'info'], ['شات', 'messages'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const allItems = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Weekly summary', 'weekly'], ['Health library', 'library'], ['Health Goals', 'info'], ['شات', 'messages'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     // لوحة الإدارة بتظهر للمسؤول بس؛ الشاشة نفسها والسيرفر بيرفضوا غير المسؤول
     const items = isAdmin ? allItems : allItems.filter(([, to]) => to !== 'admin');
     body = (
