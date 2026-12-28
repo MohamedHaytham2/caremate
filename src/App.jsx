@@ -901,6 +901,9 @@ export default function App({ session }) {
       e.preventDefault();
       if (!f.name?.trim()) return say('Enter the medication name.');
       if (!f.time) return say('Choose a time.');
+      // نفس الدوا مرتين = تذكيرين لنفس الجرعة: بنسأل قبل ما نضيف
+      const same = meds.find((m) => m.id !== f.id && String(m.name || '').trim().toLowerCase() === String(f.name || '').trim().toLowerCase() && String(m.time) === String(f.time));
+      if (same) return say('This medicine is already on your list at the same time.');
       const med = {
         id: f.id || Date.now(), name: f.name, dosage: f.dosage || '1 Tablet', note: f.note || '', freq: f.freq, time: f.time, done: f.done || {},
         left: f.left === '' || f.left == null || !Number.isFinite(Number(f.left)) ? null : Number(f.left),
@@ -1154,7 +1157,7 @@ export default function App({ session }) {
           <Field label="Specialty" value={f.spec || ''} onChange={(e) => setForm({ ...f, spec: e.target.value })} />
           <Field label="Clinic or hospital" value={f.place || ''} onChange={(e) => setForm({ ...f, place: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Date" type="date" value={f.date} onChange={(e) => setForm({ ...f, date: e.target.value })} />
+            <Field label="Date" type="date" min={today()} value={f.date} onChange={(e) => setForm({ ...f, date: e.target.value })} />
             <Field label="Time" type="time" value={f.time} onChange={(e) => setForm({ ...f, time: e.target.value })} />
           </div>
           <button className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr("Book Appointment")}</button>

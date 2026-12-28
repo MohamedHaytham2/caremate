@@ -210,7 +210,7 @@ export default function Symptoms({ list, setList, onBack, say }) {
 
           <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Date" type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+              <Field label="Date" type="date" max={today()} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
               <Field label="Started at" type="time" value={form.time} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))} />
             </div>
             <div className="grid grid-cols-2 gap-3">

@@ -205,7 +205,7 @@ export default function Labs({ list = [], setList, onBack, say }) {
               </>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Date" type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+              <Field label="Date" type="date" max={today()} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
               <Field label={isImaging ? tr('Hospital or centre', 'المستشفى أو المركز') : tr('Lab', 'المعمل')} value={form.place || ''} onChange={(e) => setForm((f) => ({ ...f, place: e.target.value }))} />
             </div>
             <Area label="Notes (optional)" value={form.notes || ''} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />

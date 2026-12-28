@@ -85,7 +85,7 @@ export default function Vaccines({ list = [], setList, onBack, say }) {
             <Field label="Vaccine name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <div className="grid grid-cols-2 gap-2">
               <Field label="Dose (e.g. 2nd dose)" value={form.dose} onChange={(e) => setForm({ ...form, dose: e.target.value })} />
-              <Field label="Date given" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+              <Field label="Date given" type="date" max={today()} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
             </div>
             <Field label="Where (clinic or pharmacy)" value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} />
             <Field label="Next dose due (optional)" type="date" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} />

@@ -1,3 +1,5 @@
+import { tr } from './i18n.js';
+
 // نداءات السيرفر لملفات الدكتور ولوحة الإدارة وسجل التغييرات
 const ERRORS = {
   auth: ['Please log in again.', 'سجل الدخول تاني.'],
@@ -17,7 +19,11 @@ const ERRORS = {
   server: ['The server had a problem. Try again.', 'حصلت مشكلة في السيرفر. جرب تاني.'],
   offline: ['Could not reach the server. Check your connection.', 'تعذر الاتصال بالسيرفر. راجع الإنترنت.'],
 };
-export const portalError = (code) => ERRORS[code] || ERRORS.server;
+// بيرجّع جملة واحدة باللغة الحالية. قبل كده كان بيرجّع الاتنين مع بعض فتطلع الجملة إنجليزي وعربي ملزوقين.
+export const portalError = (code) => {
+  const m = ERRORS[code] || ERRORS.server;
+  return tr(m[0], m[1]);
+};
 
 async function call(url, options) {
   let res;

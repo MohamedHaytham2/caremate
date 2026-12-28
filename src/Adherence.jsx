@@ -1,6 +1,6 @@
 // الالتزام بالأدوية: نسبة الالتزام أسبوعي وشهري، لكل دوا وللكل،
 // مع سجل كامل لكل دوا وتنبيه لو الجرعات بتتفوت.
-import { tr, LANG, arCount } from './i18n.js';
+import { tr, LANG, arCount, fmtDate } from './i18n.js';
 import React, { useState } from 'react';
 import { Check, Clock, X, AlertTriangle, ChevronRight } from 'lucide-react';
 import { Top } from './ui.jsx';
@@ -51,7 +51,7 @@ export default function Adherence({ meds = [], onBack, onLog }) {
             </div>
           </div>
           <div className="mt-3"><Bar pct={stats.pct} /></div>
-          <p className="mt-2 text-xs text-slate-500">{tr('Out of', 'من')} {stats.due} {LANG === 'ar' ? arCount(stats.due, ['جرعة مطلوبة', 'جرعتين مطلوبة', 'جرعات مطلوبة']) : tr('scheduled doses')} · {from} → {to}</p>
+          <p className="mt-2 text-xs text-slate-500">{tr('Out of', 'من')} {stats.due} {LANG === 'ar' ? arCount(stats.due, ['جرعة مطلوبة', 'جرعتين مطلوبة', 'جرعات مطلوبة']) : tr('scheduled doses')} · {fmtDate(from)} → {fmtDate(to)}</p>
         </div>
 
         {stats.per.filter((p) => p.missed + p.skipped >= 2).length > 0 && (
