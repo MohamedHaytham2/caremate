@@ -634,7 +634,7 @@ export default function App({ session }) {
   if (screen === 'reset') body = <ResetPassword onBack={back} onDone={() => window.location.reload()} />;
 
   if (screen === 'splash') body = (
-    <div className="flex min-h-[calc(100dvh-1.75rem)] flex-col items-center justify-center px-8 text-center bg-gradient-to-b from-teal-50 to-white">
+    <div className="flex min-h-[calc(100dvh-2.25rem)] flex-col items-center justify-center px-8 text-center bg-gradient-to-b from-teal-50 to-white">
       <button onClick={switchLang} className="absolute top-4 end-4 rounded-full bg-white px-4 py-1.5 text-sm shadow-sm">{tr('العربية', 'English')}</button>
       <Logo size={120} />
       <h1 className="mt-6 text-4xl font-bold"><span className="text-blue-900">Care</span><span className="text-teal-500">Mate</span></h1>
@@ -648,7 +648,7 @@ export default function App({ session }) {
   if (screen === 'login' || screen === 'signup') {
     const su = screen === 'signup';
     body = (
-      <div className="min-h-[calc(100dvh-1.75rem)] px-6 md:px-32 lg:px-60 pt-10 bg-gradient-to-b from-teal-50 to-white">
+      <div className="min-h-[calc(100dvh-2.25rem)] px-6 md:px-32 lg:px-60 pt-10 bg-gradient-to-b from-teal-50 to-white">
         {su && <BackBtn onClick={() => go('login')} />}
         {!su && <div className="flex flex-col items-center mb-6"><Logo /><h1 className="mt-3 text-3xl font-bold"><span className="text-blue-900">Care</span><span className="text-teal-500">Mate</span></h1></div>}
         <h2 className="text-2xl font-semibold text-slate-800 mb-1">{tr(su ? 'Create Account' : 'Welcome back')}</h2>
@@ -1107,7 +1107,7 @@ export default function App({ session }) {
       setContacts([...contacts, { id: Date.now(), name: form.cname, phone: form.cphone }]); setForm({});
     };
     body = (
-      <div className="min-h-[calc(100dvh-1.75rem)] bg-gradient-to-b from-red-700 to-red-600 text-white pb-8">
+      <div className="min-h-[calc(100dvh-2.25rem)] bg-gradient-to-b from-red-700 to-red-600 text-white pb-8">
         <div className="px-5 pt-6"><BackBtn onClick={() => go('home')} /></div>
         <div className="text-center px-8 mt-2">
           <h1 className="text-2xl font-bold">{tr("Need help?")}</h1>
