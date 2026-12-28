@@ -2,7 +2,7 @@
 import { tr, LANG, roundNum } from './i18n.js';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Send, ShieldCheck, Check, Clock } from 'lucide-react';
-import { TEAL } from './ui.jsx';
+import { TEAL, Footer } from './ui.jsx';
 import { readShare, replyShare, shareError } from './share.js';
 
 const SYMPTOM_LABEL = {
@@ -185,7 +185,8 @@ export default function SharedView({ token }) {
           {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
         </section>
 
-        <p className="flex items-center justify-center gap-1 pb-6 text-center text-[11px] text-slate-400"><ShieldCheck className="w-3.5 h-3.5" /> {tr('Private link: anyone with it can read this report, so keep it between you and the patient.', 'رابط خاص: أي حد معاه الرابط يقدر يقرا التقرير، فخليه بينك وبين المريض.')}</p>
+        <p className="flex items-center justify-center gap-1 pb-2 text-center text-[11px] text-slate-400"><ShieldCheck className="w-3.5 h-3.5" /> {tr('Private link: anyone with it can read this report, so keep it between you and the patient.', 'رابط خاص: أي حد معاه الرابط يقدر يقرا التقرير، فخليه بينك وبين المريض.')}</p>
+        <Footer className="pb-6" />
       </div>
     </div>
   );
