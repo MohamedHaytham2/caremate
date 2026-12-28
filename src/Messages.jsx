@@ -47,11 +47,29 @@ export default function Messages({ onBack, say, initial, meId }) {
     else openThread({ kind: 'dm', id: initial.id });
   }, [initial && initial.kind, initial && initial.id]);
 
+
+  // كاش الرسايل على الجهاز نفسه: أول ما تفتح المحادثة بتترسم من هنا فورًا، والسيرفر بيصحح بعدها.
+  // المفتاح فيه رقم الحساب، فمستحيل تظهر رسايل جلسة تانية على حساب مختلف.
+  const cacheKey = (item) => `caremate2:dmcache:${meId || me || 'me'}:${item.kind}:${item.id}`;
+  const readCache = (item) => {
+    try {
+      const raw = localStorage.getItem(cacheKey(item));
+      const d = raw ? JSON.parse(raw) : null;
+      return d && Array.isArray(d.messages) ? d.messages : null;
+    } catch { return null; }
+  };
+  const writeCache = (item, list) => {
+    try { localStorage.setItem(cacheKey(item), JSON.stringify({ messages: (list || []).slice(-80), at: Date.now() })); } catch {}
+  };
   const openThread = async (item) => {
-    setOpen(item); setView('thread'); setMsgs([]); setMeta(null);
+    setOpen(item); setView('thread'); setMeta(null);
+    // الرسم الفوري: الرسايل اللي على الجهاز بتظهر في نفس اللحظة، والسيرفر بيحدّثها تحت
+    const cached = readCache(item);
+    setMsgs(cached || []);
     try {
       const d = item.kind === 'group' ? await groupThread(item.id) : await threadWith(item.id);
-      setMsgs([...(d.messages || [])].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')))); setMe(meId || d.me || ''); if (d.group) setMeta(d.group);
+      const fresh = [...(d.messages || [])].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+      setMsgs(fresh); writeCache(item, fresh); setMe(meId || d.me || ''); if (d.group) setMeta(d.group);
       if (item.kind !== 'group' && (!item.name || !item.email)) {
         const other = Object.values(d.people || {}).find((u) => u.id !== d.me) || {};
         setOpen({ ...item, name: other.name || '', email: other.email || '' });
@@ -82,7 +100,7 @@ export default function Messages({ onBack, say, initial, meId }) {
         if (stop) return;
         const next = [...(d.messages || [])].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
         const s = sig(next);
-        if (s !== last) { last = s; setMsgs(next); }
+        if (s !== last) { last = s; setMsgs(next); writeCache(open, next); }
         if (d.group) setMeta(d.group);
       } catch {}
     };
@@ -161,7 +179,7 @@ export default function Messages({ onBack, say, initial, meId }) {
       if (open.kind === 'group') await groupSend(open.id, t); else await sendTo(open.id, t);
       setText('');
       const d = open.kind === 'group' ? await groupThread(open.id) : await threadWith(open.id);
-      setMsgs(d.messages || []); if (d.group) setMeta(d.group);
+      setMsgs(d.messages || []); writeCache(open, d.messages || []); if (d.group) setMeta(d.group);
     } catch (e) { say(e.code === 'suspended' ? tr('Messaging is blocked on this account.', 'المراسلة موقوفة على الحساب ده.') : tr('Could not send.', 'مقدرتش أبعت.')); }
     setBusy(false);
   };
