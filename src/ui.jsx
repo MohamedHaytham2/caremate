@@ -3,6 +3,11 @@ import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export const TEAL = 'bg-teal-600 hover:bg-teal-700 text-white';
+
+// سطر أسفل كل شاشة: نفس النص ونفس الحجم في العربي والإنجليزي
+export const Footer = ({ className = '' }) => (
+  <footer dir="ltr" className={`print:hidden mt-auto pt-2 text-center text-[10px] text-slate-400 ${className}`}>CareMate. <span className="font-semibold text-slate-500">MH©2027</span></footer>
+);
 const BOX = 'mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-teal-500';
 
 export const Field = ({ label, ...p }) => (
