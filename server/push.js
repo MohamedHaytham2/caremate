@@ -56,6 +56,30 @@ export function dueDoses(map, now) {
   return out;
 }
 
+
+// تذكير قياس (ضغط، سكر، وزن): نفس محرك الإشعارات، بس مش مربوط بدوا.
+// بيظهر لو الميعاد عدّى خلال ٣ ساعات، وبيقف لما المستخدم يقول "تم" للنهارده.
+export function dueChecks(map, now) {
+  let list = [];
+  try { list = JSON.parse(map.checks || '[]'); } catch { return []; }
+  if (!Array.isArray(list)) return [];
+  let done = {};
+  try { done = JSON.parse(map.checkLog || '{}'); } catch {}
+  const day = ymd(now);
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const out = [];
+  for (const c of list) {
+    if (!c || !c.time || !c.id) continue;
+    if (done[`${c.id}@${day}`]) continue;
+    const [h, min] = String(c.time).split(':').map(Number);
+    const late = mins - (h * 60 + min);
+    if (late < 0 || late > 3 * 60) continue;
+    const slot = Math.floor(Math.max(0, late) / 60);
+    out.push({ id: String(c.id), kind: String(c.kind || 'bp'), check: true, late, overdue: late >= 60, slot, key: `check:${c.id}@${day}@${slot}` });
+  }
+  return out;
+}
+
 export async function handlePush(req, res) {
   try {
     const url = new URL(req.url || '/', 'https://x');
@@ -130,7 +154,7 @@ async function sendDueFor(userId, now) {
   const sub = await get(subKey(userId));
   if (!sub) return { sent: 0, due: 0, failed: 0, pruned: false };
   const doc = await readData(userId);
-  const dueList = doc && doc.data ? dueDoses(doc.data, now) : [];
+  const dueList = doc && doc.data ? [...dueDoses(doc.data, now), ...dueChecks(doc.data, now)] : [];
   const fresh = dueList.filter((d) => !sub.sent?.[d.key]);
   if (!fresh.length) return { sent: 0, due: dueList.length, failed: 0, pruned: false };
   const { publicKey, privateKey } = await keys();
@@ -138,14 +162,17 @@ async function sendDueFor(userId, now) {
   let sent = 0, failed = 0;
   const day = ymd(now);
   for (const dose of fresh.slice(0, 6)) {
-    const body = dose.overdue
-      ? `${dose.dosage} · متأخرة ${Math.floor(dose.late / 60)} س ${dose.late % 60} د`
-      : `${dose.dosage} · ميعادها الآن`;
+    const label = dose.kind === 'sugar' ? 'قياس السكر' : dose.kind === 'weight' ? 'قياس الوزن' : 'قياس الضغط';
+    const body = dose.check
+      ? (dose.overdue ? `فايت عليك ${label} · دوس وسجّله` : `ميعاد ${label} دلوقتي`)
+      : (dose.overdue
+        ? `${dose.dosage} · متأخرة ${Math.floor(dose.late / 60)} س ${dose.late % 60} د`
+        : `${dose.dosage} · ميعادها الآن`);
     const payload = JSON.stringify({
-      title: `${dose.overdue ? 'جرعة متأخرة' : 'ميعاد الدوا'}: ${dose.name}`,
+      title: dose.check ? (dose.overdue ? `فايت عليك ${label}` : `ميعاد ${label}`) : `${dose.overdue ? 'جرعة متأخرة' : 'ميعاد الدوا'}: ${dose.name}`,
       body,
-      medId: dose.id,
-      tag: `dose-${dose.id}`,
+      ...(dose.check ? { checkId: dose.id } : { medId: dose.id }),
+      tag: dose.check ? `check-${dose.id}` : `dose-${dose.id}`,
     });
     try {
       await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: 'high' });
