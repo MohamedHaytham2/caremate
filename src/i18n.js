@@ -6,6 +6,7 @@ document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
 const AR = {
   "scheduled doses": "جرعات مطلوبة",
   "readings": "قراءات",
+  "Weekly summary": "ملخص الأسبوع",
 
  "Doctor communication": "التواصل مع الدكتور",
  "Doctor access": "وصول الدكتور",
