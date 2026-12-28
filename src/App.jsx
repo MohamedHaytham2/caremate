@@ -6,7 +6,7 @@ import {
   Check, Phone, Activity, Droplet, ShieldPlus, LogOut, Trash2, FileText, ClipboardList, Sparkles, Send,
   Thermometer, HeartPulse, Stethoscope, FlaskConical, Clock, X, ScanLine, ShieldCheck, AlertTriangle, MapPin,
 } from 'lucide-react';
-import { TEAL, Field, Top, BackBtn, Footer } from './ui.jsx';
+import { TEAL, Field, Top, BackBtn } from './ui.jsx';
 import { getTheme, setTheme } from './theme.js';
 import History, { byDate } from './History.jsx';
 import Assistant from './Assistant.jsx';
@@ -1357,7 +1357,7 @@ export default function App({ session }) {
 
   return (
     <div className="min-h-screen bg-slate-200">
-      <div className="relative mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 text-slate-800 shadow-xl md:max-w-2xl lg:max-w-4xl">
+      <div className="relative mx-auto max-w-md md:max-w-2xl lg:max-w-4xl min-h-screen bg-slate-50 text-slate-800 shadow-xl">
         {banner && (
           <button
             onClick={() => { const t = banner.target; setBanner(null); setMsgTarget(t && t.id ? t : { kind: 'list' }); setScreen('messages'); }}
@@ -1372,7 +1372,7 @@ export default function App({ session }) {
           </button>
         )}
         {body}
-        <footer dir="ltr" className={`print:hidden pt-2 text-center text-[10px] text-slate-400 ${showNav ? 'pb-24' : screen === 'assistant' ? 'pb-20' : 'pb-3'}`}>CareMate. <span className="font-semibold text-slate-500">MH©2027</span></footer>
+        <footer dir="ltr" className={`print:hidden mt-auto pt-2 text-center text-[10px] text-slate-400 ${showNav ? 'pb-24' : screen === 'assistant' ? 'pb-20' : 'pb-3'}`}>CareMate · by <span className="font-semibold text-slate-500">Mohamed Haytham</span></footer>
         {skipFor && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setSkipFor(null)}>
             <div className="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
