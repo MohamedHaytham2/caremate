@@ -186,7 +186,10 @@ async function callModel(request, task) {
   const models = [...new Set((task === 'read' || task === 'scan' || task === 'interactions' || task === 'labscan') ? chain : [lite, strong, ...chain])];
   const ordered = (task === 'chat' && request?.contents?.some((c) => (c.parts || []).some((p) => p.inlineData))) ? chain : models;
   let res;
-  const deadline = Date.now() + 52000; // لازم نخلّص قبل ما Vercel يقفل الطلب
+  // للشات بنحط سقف أقصر: السؤال العادي بيرد في ثواني، ولو موديل اتعلّق منستناهش ٢٢ ثانية
+  const chat = task === 'chat';
+  const perTry = chat ? 9000 : 22000;
+  const deadline = Date.now() + (chat ? 24000 : 52000); // لازم نخلّص قبل ما Vercel يقفل الطلب
   for (const model of ordered) {
     if (Date.now() > deadline) break;
     let attempt = 0;
@@ -204,7 +207,7 @@ async function callModel(request, task) {
           ...(task !== 'read' && task !== 'scan' && { thinkingConfig: { thinkingLevel: model === lite ? 'minimal' : 'low' } }),
         },
       }),
-      signal: AbortSignal.timeout(22000),
+      signal: AbortSignal.timeout(perTry),
     });
     } catch (err) {
       // الموديل ما ردّش في الوقت: بننقل للي بعده بدل ما الطلب كله يفشل
