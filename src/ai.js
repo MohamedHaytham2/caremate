@@ -16,8 +16,9 @@ const ERRORS = {
 export async function askAI(payload) {
   let res, data;
   try {
-    // سقف زمني: لو السيرفر اتأخر أكتر من ٥٠ ثانية بنقول للمستخدم بدل ما الزرار يفضل بيلف
-    res = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(50000) });
+    // سقف زمني أقصر: السؤال العادي لازم يرد في ثواني. لو اتأخر بنقول للمستخدم بدل ما الشاشة تعلّق دقيقة.
+    const cap = payload && payload.task === 'chat' ? 22000 : 50000;
+    res = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(cap) });
     data = await res.json();
   } catch (e) {
     if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw Object.assign(new Error(tr('The AI service is slow right now. Try again in a minute.', 'خدمة الذكاء الاصطناعي بطيئة دلوقتي. جرب تاني بعد دقيقة.')), { code: 'timeout' });
