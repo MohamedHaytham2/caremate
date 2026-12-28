@@ -2,7 +2,7 @@
 import { tr, LANG } from './i18n.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Send, Search, ChevronLeft, Plus, User, Users, LogOut, X, Check, Mic } from 'lucide-react';
-import { TEAL, Top } from './ui.jsx';
+import { TEAL, Top, Footer } from './ui.jsx';
 import { directory, recentContacts, myConversations, myGroups, threadWith, sendTo, groupThread, createGroup, groupSend, groupLeave, groupAdd, groupRemove } from './messages.js';
 
 const when = (ts) => (ts ? new Date(ts).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '');
@@ -243,6 +243,7 @@ export default function Messages({ onBack, say, initial, meId }) {
               );
             })}
           </div>
+          <Footer className="pb-1" />
         </div>
         <div className="shrink-0 border-t border-slate-200 bg-white px-3 py-2" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
           {micErr && <p className="mb-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800" dir="auto">{micErr}</p>}
@@ -403,6 +404,7 @@ export default function Messages({ onBack, say, initial, meId }) {
         <button onClick={async () => { setView('new'); setQ(''); setPicked([]); setGname(''); setDir([]); try { setRecent((await recentContacts()).accounts || []); } catch { setRecent([]); } }} className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold ${TEAL}`}><Plus className="h-4 w-4" /> {tr('New message or group', 'رسالة أو جروب جديد')}</button>
         <p className="text-[11px] text-slate-400">{tr('Messages stay inside CareMate and never go by email. Only the people in a conversation can read it.', 'الرسائل جوه CareMate ومابتتبعتش على الإيميل. اللي في المحادثة بس هما اللي يقدروا يقراوا.')}</p>
       </div>
+      <Footer />
     </div>
   );
 }
