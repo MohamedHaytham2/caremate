@@ -68,21 +68,29 @@ export default function Messages({ onBack, say, initial, meId }) {
   const [secs, setSecs] = useState(0);
 
   useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [msgs, view]);
-  // والمحادثة مفتوحة: بنسحب الجديد كل 8 ثواني عشان الرسالة تظهر تحت على طول
+  // والمحادثة مفتوحة: بنسحب الجديد كل ٣ ثواني، وبنقارن بصمة الرسايل والقراءة مع بعض.
+  // قبل كده كنا بنقارن عدد الرسايل بس، فعلامة ✓✓ ماكانتش بتتحدث أبدًا لأن القراءة مش بتغير العدد.
   useEffect(() => {
     if (view !== 'thread' || !open) return;
     let stop = false;
-    const id = setInterval(async () => {
-      if (stop) return;
+    let last = '';
+    const sig = (list) => list.map((m) => `${m.id}:${(m.readBy || []).length}`).join('|');
+    const pull = async () => {
+      if (stop || document.hidden) return;
       try {
         const d = open.kind === 'group' ? await groupThread(open.id) : await threadWith(open.id);
         if (stop) return;
         const next = [...(d.messages || [])].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
-        setMsgs((prev) => (next.length !== prev.length ? next : prev));
+        const s = sig(next);
+        if (s !== last) { last = s; setMsgs(next); }
         if (d.group) setMeta(d.group);
       } catch {}
-    }, 8000);
-    return () => { stop = true; clearInterval(id); };
+    };
+    pull();
+    const id = setInterval(pull, 3000);
+    const onVis = () => { if (!document.hidden) pull(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { stop = true; clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
   }, [view, open && open.id, open && open.kind]);
 
   const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
@@ -235,7 +243,12 @@ export default function Messages({ onBack, say, initial, meId }) {
                     {m.text && <p dir="auto" className="whitespace-pre-wrap text-sm">{m.text}</p>}
                     <p className={`mt-1 flex items-center gap-1 text-[10px] ${mine ? 'text-teal-100' : 'text-slate-400'}`}>
                       {when(m.at)}
-                      {mine && <span className={readByOther ? 'text-white' : 'text-teal-200'}>{readByOther ? '✓✓' : '✓'}</span>}
+                      {mine && (() => {
+                        const delivered = (m.deliveredBy || []).some((x) => x !== (meId || me));
+                        if (readByOther) return <span className="text-white" aria-label={tr('Read', 'اتقرت')}>✓✓</span>;
+                        if (delivered) return <span className="text-teal-200" aria-label={tr('Delivered', 'وصلت')}>✓✓</span>;
+                        return <span className="text-teal-200" aria-label={tr('Sent', 'اتبعتت')}>✓</span>;
+                      })()}
                     </p>
                   </div>
                 </div>
@@ -392,7 +405,11 @@ export default function Messages({ onBack, say, initial, meId }) {
                 </span>
                 <span className="mt-0.5 flex items-center justify-between gap-2">
                   <span dir="auto" className="truncate text-[13px] text-slate-500">
-                    {c.last?.mine && <Check className="me-1 inline h-3.5 w-3.5 text-teal-600" />}
+                    {c.last?.mine && (c.last?.read
+                      ? <Check className="me-1 inline h-3.5 w-3.5 text-sky-600" aria-label={tr('Read', 'اتقرت')} />
+                      : c.last?.delivered
+                        ? <Check className="me-1 inline h-3.5 w-3.5 text-teal-500" aria-label={tr('Delivered', 'وصلت')} />
+                        : <Check className="me-1 inline h-3.5 w-3.5 text-slate-400" aria-label={tr('Sent', 'اتبعتت')} />)}
                     {c.kind === 'group' && !c.last?.mine && c.last?.fromName ? `${c.last.fromName}: ` : ''}{c.last?.text}
                   </span>
                   {c.unread > 0 && <span className="shrink-0 rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">{c.unread}</span>}
