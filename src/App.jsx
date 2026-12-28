@@ -482,10 +482,33 @@ export default function App({ session }) {
       ...x,
       log: { ...(x.log || {}), [day]: { status, at, reason: reason || '' } },
       done: { ...(x.done || {}), [day]: status === 'taken' },
+      ...(status === 'taken' && x.left != null && x.left !== ''
+        ? { left: Math.max(0, (Number(x.left) || 0) - (Number(x.perDose) || 1)) }
+        : {}),
     })));
     say(status === 'taken' ? 'Marked as taken' : status === 'snoozed' ? 'Snoozed for later' : 'Skipped and saved');
   };
   const sorted = [...meds].sort((a, b) => a.time.localeCompare(b.time));
+
+  // كمية الدوا في العلبة: كام وحدة باقية وكام يوم تكفي، لو المستخدم كتب الكمية
+  const dosesPerDay = (m) => (m.freq === 'Daily' ? 1 : m.freq === 'Weekly' ? 1 / 7 : 0);
+  const supply = (m) => {
+    if (!m || m.left === '' || m.left == null) return null;
+    const left = Number(m.left);
+    if (!Number.isFinite(left)) return null;
+    const per = Number(m.perDose) || 1;
+    const d = dosesPerDay(m);
+    const days = d > 0 ? Math.floor(left / per / d) : null;
+    return { left, days, low: days != null && days <= 5, empty: left < per };
+  };
+  const refill = (m) => {
+    const raw = window.prompt(tr('How many did you add?', 'جبت كام وحدة؟'), '30');
+    if (raw == null) return;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return say(tr('Enter a number.', 'اكتب رقم.'));
+    setMeds((cur) => cur.map((x) => (x.id === m.id ? { ...x, left: (Number(x.left) || 0) + n } : x)));
+    say(tr('Supply updated', 'اتحدثت الكمية'));
+  };
 
   // نسخة التقرير اللي بتتبعت للدكتور: بيانات للقراءة بس، من غير صور ولا ملفات
   const buildSnapshot = () => ({
@@ -754,6 +777,24 @@ export default function App({ session }) {
             <ChevronLeft className="w-5 h-5 text-teal-600" />
           </button>
         </div>
+        {(() => {
+          const low = meds.filter((m) => { const s = supply(m); return s && (s.low || s.empty); });
+          if (!low.length) return null;
+          return (
+            <div className="mx-5 mt-4 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+              <p className="flex items-center gap-2 text-sm font-semibold text-amber-800"><AlertTriangle className="w-4 h-4" /> {tr('Your medicine is about to run out', 'دواك قرب يخلص')}</p>
+              {low.slice(0, 3).map((m) => {
+                const s = supply(m);
+                return (
+                  <div key={m.id} className="mt-1 flex items-center gap-2">
+                    <span className="flex-1 text-sm text-slate-700" dir="auto">{m.name} · {s.empty ? tr('empty', 'خلص') : tr(`${s.days} days left`, `يكفي ${s.days} يوم`)}</span>
+                    <button onClick={() => refill(m)} className="rounded-full bg-teal-600 px-3 py-1 text-xs font-semibold text-white">{tr('I got more', 'جبت علبة')}</button>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
         <div className="mx-5 mt-5">
           <div className="flex justify-between mb-2"><p className="font-semibold text-slate-800">{tr("Upcoming Reminders")}</p><button onClick={() => go('reminders')} className="text-sm text-teal-600">{tr("See all")}</button></div>
           {(() => {
@@ -781,7 +822,11 @@ export default function App({ session }) {
           {next.slice(0, 3).map((m) => (
             <div key={m.id} className="flex items-center gap-3 rounded-xl bg-white p-3 mb-2 shadow-sm">
               <div className="w-10 h-10 rounded-lg bg-teal-50 flex items-center justify-center"><Pill className="w-5 h-5 text-teal-600" /></div>
-              <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note}</p></div>
+              <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note}</p>
+                {(() => { const s = supply(m); if (!s) return null; return (
+                  <p className={`mt-0.5 text-xs font-semibold ${s.empty ? 'text-red-600' : s.low ? 'text-amber-700' : 'text-slate-500'}`}>
+                    {s.empty ? tr('The box is empty', 'العلبة خلصت') : s.days == null ? tr(`${s.left} left`, `باقي ${s.left}`) : tr(`${s.left} left, about ${s.days} days`, `باقي ${s.left} · يكفي ${s.days} يوم`)}
+                  </p>); })()}</div>
               <span className="text-xs font-medium text-teal-700">{fmt12(m.time)}</span>
             </div>
           ))}
@@ -815,8 +860,14 @@ export default function App({ session }) {
           {list.map((m) => (
             <div key={m.id} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
               <button onClick={() => toggle(m.id, today())} aria-label={tr('Mark taken')} className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${isDone(m) ? 'bg-teal-600 border-teal-600' : 'border-slate-300'}`}>{isDone(m) && <Check className="w-4 h-4 text-white" />}</button>
-              <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note || tr(m.freq)}</p></div>
+              <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note || tr(m.freq)}</p>
+                {(() => { const s = supply(m); if (!s) return null; return (
+                  <p className={`mt-0.5 text-xs font-semibold ${s.empty ? 'text-red-600' : s.low ? 'text-amber-700' : 'text-slate-500'}`}>
+                    {s.empty ? tr('The box is empty', 'العلبة خلصت') : s.days == null ? tr(`${s.left} left`, `باقي ${s.left}`) : tr(`${s.left} left, about ${s.days} days`, `باقي ${s.left} · يكفي ${s.days} يوم`)}
+                  </p>); })()}
+              </div>
               <span className="text-xs text-slate-500">{fmt12(m.time)}</span>
+              {supply(m) && <button onClick={() => refill(m)} aria-label={tr('I got more', 'جبت علبة')} className="rounded-full bg-teal-50 px-2 py-1 text-xs font-bold text-teal-700">+</button>}
                             <button onClick={() => { go('addMed'); setForm(m); }} className="text-xs font-semibold text-teal-700">{tr('Edit', 'تعديل')}</button>
               <button onClick={() => window.confirm(tr('Delete this?', 'تمسح ده؟')) && setMeds(meds.filter((x) => x.id !== m.id))} aria-label={tr('Delete')} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
             </div>
@@ -850,7 +901,11 @@ export default function App({ session }) {
       e.preventDefault();
       if (!f.name?.trim()) return say('Enter the medication name.');
       if (!f.time) return say('Choose a time.');
-      const med = { id: f.id || Date.now(), name: f.name, dosage: f.dosage || '1 Tablet', note: f.note || '', freq: f.freq, time: f.time, done: f.done || {} };
+      const med = {
+        id: f.id || Date.now(), name: f.name, dosage: f.dosage || '1 Tablet', note: f.note || '', freq: f.freq, time: f.time, done: f.done || {},
+        left: f.left === '' || f.left == null || !Number.isFinite(Number(f.left)) ? null : Number(f.left),
+        perDose: Number(f.perDose) || 1,
+      };
       setMeds(f.id ? meds.map((m) => (m.id === f.id ? med : m)) : [...meds, med]);
       say('Medication saved'); go('meds');
     };
@@ -865,6 +920,10 @@ export default function App({ session }) {
               <option value="Daily">{tr('Daily')}</option><option value="Weekly">{tr('Weekly')}</option><option value="As needed">{tr('As needed')}</option>
             </select></label>
           <Field label="Time" type="time" value={f.time} onChange={(e) => setForm({ ...f, time: e.target.value })} />
+          <div className="grid grid-cols-2 gap-2">
+            <Field label={tr('Units in the box (optional)', 'الكمية في العلبة (اختياري)')} type="number" value={f.left ?? ''} onChange={(e) => setForm({ ...f, left: e.target.value })} />
+            <Field label={tr('Units per dose', 'الوحدة في الجرعة')} type="number" value={f.perDose ?? 1} onChange={(e) => setForm({ ...f, perDose: e.target.value })} />
+          </div>
           <Field label="Notes (optional)" value={f.note || ''} onChange={(e) => setForm({ ...f, note: e.target.value })} />
           <button className={`w-full rounded-xl py-3 font-semibold ${TEAL}`}>{tr("Save")}</button>
         </form>
@@ -897,6 +956,10 @@ export default function App({ session }) {
             <div key={m.id} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
               <span className="w-16 text-sm font-semibold text-slate-700">{fmt12(m.time)}</span>
               <div className="flex-1"><p className="font-medium text-slate-800">{m.name}</p><p className="text-xs text-slate-500">{m.dosage} • {m.note}</p>
+                {(() => { const s = supply(m); if (!s) return null; return (
+                  <p className={`mt-0.5 text-xs font-semibold ${s.empty ? 'text-red-600' : s.low ? 'text-amber-700' : 'text-slate-500'}`}>
+                    {s.empty ? tr('The box is empty', 'العلبة خلصت') : s.days == null ? tr(`${s.left} left`, `باقي ${s.left}`) : tr(`${s.left} left, about ${s.days} days`, `باقي ${s.left} · يكفي ${s.days} يوم`)}
+                  </p>); })()}
                 {m.freq !== 'As needed' && <a href={calendarLink(m)} target="_blank" rel="noreferrer" className="text-xs font-semibold text-teal-700">{tr('Add to Google Calendar', 'ضيفه لتقويم جوجل')}</a>}</div>
               <div className="flex items-center gap-1">
                 <button onClick={() => logDose(m, date, 'taken')} aria-label={tr('Taken', 'اتاخد')} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${doseStatus(m, date) === 'taken' ? 'bg-teal-600 border-teal-600 text-white' : 'border-slate-300 text-slate-400'}`}><Check className="w-4 h-4" /></button>
