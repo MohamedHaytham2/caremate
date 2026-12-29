@@ -7,6 +7,7 @@ const AR = {
   "scheduled doses": "جرعات مطلوبة",
   "readings": "قراءات",
   "Weekly summary": "ملخص الأسبوع",
+ "Chat": "شات",
 
  "Doctor communication": "التواصل مع الدكتور",
  "Doctor access": "وصول الدكتور",

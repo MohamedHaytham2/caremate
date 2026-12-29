@@ -14,6 +14,17 @@ const SYMPTOM_LABEL = { headache: ['Headache', 'صداع'], dizziness: ['Dizzine
 const sym = (x) => (x.symptom === 'other' ? x.name : tr(...(SYMPTOM_LABEL[x.symptom] || ['Symptom', 'عرض'])));
 const readingVal = (x) => (typeof x === 'number' ? x : x?.v);
 const readingAt = (x) => (typeof x === 'number' ? '' : x?.at || '');
+// القراءات القديمة اتخزنت بتوقيت UTC (بآخر Z)، فبنحوّلها للتوقيت المحلي وقت العرض
+const readingTime = (at) => {
+  if (!at) return '';
+  if (/Z$/.test(at)) { const d = new Date(at); if (!Number.isNaN(d.getTime())) return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  return at.slice(11, 16);
+};
+const readingDay = (at) => {
+  if (!at) return '';
+  if (/Z$/.test(at)) { const d = new Date(at); if (!Number.isNaN(d.getTime())) return ymd(d); }
+  return at.slice(0, 10);
+};
 
 export default function Journey({ meds = [], vitals = {}, symptoms = [], plan = [], appts = [], checkins = {}, setCheckins, onBack, say }) {
   const [day, setDay] = useState(today());
@@ -33,8 +44,8 @@ export default function Journey({ meds = [], vitals = {}, symptoms = [], plan = 
     const addReadings = (list, name, unit, icon, color) => {
       for (const x of list || []) {
         const at = readingAt(x);
-        if (at.slice(0, 10) !== day) continue;
-        out.push({ kind: 'reading', time: at.slice(11, 16), title: `${name} ${readingVal(x)} ${unit}`, status: 'taken', icon, color });
+        if (readingDay(at) !== day) continue;
+        out.push({ kind: 'reading', time: readingTime(at), title: `${name} ${readingVal(x)} ${unit}`, status: 'taken', icon, color });
       }
     };
     addReadings(vitals.bp, tr('Blood pressure', 'الضغط'), 'mmHg', Activity, '#0284c7');
@@ -59,7 +70,7 @@ export default function Journey({ meds = [], vitals = {}, symptoms = [], plan = 
     return days.map((d) => {
       const dueMeds = meds.filter((m) => m.freq !== 'As needed');
       const taken = dueMeds.filter((m) => m.log?.[d]?.status === 'taken' || m.done?.[d]).length;
-      const readings = ['bp', 'sugar', 'temp', 'pulse', 'oxygen', 'resp'].reduce((n, k) => n + (vitals[k] || []).filter((x) => readingAt(x).slice(0, 10) === d).length, 0);
+      const readings = ['bp', 'sugar', 'temp', 'pulse', 'oxygen', 'resp'].reduce((n, k) => n + (vitals[k] || []).filter((x) => readingDay(readingAt(x)) === d).length, 0);
       const syms = symptoms.filter((s) => s.date === d).length;
       const planDone = plan.filter((i) => i.done?.[d]).length;
       const checked = !!checkins[d];

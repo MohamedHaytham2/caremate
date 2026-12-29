@@ -42,7 +42,7 @@ import { prefixFor, activeId, activeProfile, loadProfiles, setActive } from './f
 import SharedView from './SharedView.jsx';
 import { localCheck } from './interactions-data.js';
 import { adherenceFor, doseStatus, REASONS, todayStr } from './adherence.js';
-import { signUp, logIn, logOut, deleteAccount, changeEmail } from './auth.js';
+import { signUp, logIn, logOut, deleteAccount, changeEmail, updateName } from './auth.js';
 import { pushRemote, clearData } from './sync.js';
 
 // كل مفتاح بيتحفظ في مساحة الفرد المعروض دلوقتي (صاحب الحساب أو فرد من العيلة)
@@ -91,7 +91,8 @@ const rawLatest = (a) => {
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => ymd(new Date());
 const fmt12 = (t) => {
-  const [h, m] = t.split(':').map(Number);
+  const [h, m] = String(t || '').split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return '';
   return `${String(((h + 11) % 12) + 1).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h >= 12 ? tr('PM', 'م') : tr('AM', 'ص')}`;
 };
 
@@ -505,7 +506,7 @@ export default function App({ session }) {
     })));
     say(status === 'taken' ? 'Marked as taken' : status === 'snoozed' ? 'Snoozed for later' : 'Skipped and saved');
   };
-  const sorted = [...meds].sort((a, b) => a.time.localeCompare(b.time));
+  const sorted = [...meds].sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
 
   // كمية الدوا في العلبة: كام وحدة باقية وكام يوم تكفي، لو المستخدم كتب الكمية
   const dosesPerDay = (m) => (m.freq === 'Daily' ? 1 : m.freq === 'Weekly' ? 1 / 7 : 0);
@@ -932,6 +933,7 @@ export default function App({ session }) {
       if (same) return say('This medicine is already on your list at the same time.');
       const med = {
         id: f.id || Date.now(), name: f.name, dosage: f.dosage || '1 Tablet', note: f.note || '', freq: f.freq, time: f.time, done: f.done || {},
+        log: f.log || {},
         left: f.left === '' || f.left == null || !Number.isFinite(Number(f.left)) ? null : Number(f.left),
         perDose: Number(f.perDose) || 1,
       };
@@ -1038,7 +1040,9 @@ export default function App({ session }) {
       const bad = (v, lo, hi) => v && !(Number(v) >= lo && Number(v) <= hi);
       if (bad(form.bp, 40, 300) || bad(form.sugar, 10, 1000) || bad(form.temp, 30, 45) || bad(form.pulse, 25, 250) || bad(form.oxygen, 50, 100) || bad(form.resp, 4, 60)) return say('Check the reading, the number looks wrong.');
       if (!form.bp && !form.sugar && !form.temp && !form.pulse && !form.oxygen && !form.resp) return say('Enter at least one reading.');
-      const at = new Date().toISOString();
+      // الوقت بيتحفظ بالتوقيت المحلي للجهاز، لأن كل الشاشات بتقرا التاريخ والساعة من النص ده
+      const nowD = new Date();
+      const at = `${today()}T${String(nowD.getHours()).padStart(2, '0')}:${String(nowD.getMinutes()).padStart(2, '0')}`;
       // بنحفظ التاريخ كمان مش الوقت بس: صفحة الدكتور والتقارير بتقرا date
       const entry = (v) => ({ v: Number(v), at, date: today() });
       if (form.bp) setBp([...bp, entry(form.bp)].slice(-30));
@@ -1180,7 +1184,7 @@ export default function App({ session }) {
           {list.length === 0 && <p className="text-center text-slate-400 py-10">{tr(`No ${tab.toLowerCase()} appointments.`, `لا توجد مواعيد ${tr(tab)}.`)}</p>}
           {list.map((a) => (
             <div key={a.id} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
-              <div className="w-11 h-11 rounded-full bg-blue-100 flex items-center justify-center font-semibold text-blue-800">{(a.doctor.replace(/^(Dr\.?|دكتور|د\.|د\/)\s*/i, '')[0] || 'D').toUpperCase()}</div>
+              <div className="w-11 h-11 rounded-full bg-blue-100 flex items-center justify-center font-semibold text-blue-800">{(String(a.doctor || '').replace(/^(Dr\.?|دكتور|د\.|د\/)\s*/i, '')[0] || 'D').toUpperCase()}</div>
               <div className="flex-1"><p className="font-medium text-slate-800">{a.doctor}</p><p className="text-xs text-slate-500">{a.spec}</p>
                 <p className="text-xs text-slate-500">{fmtDate(a.date)} {tr('at', 'الساعة')} {fmt12(a.time)} • {a.place}</p></div>
               <button onClick={() => { go('book'); setForm(a); }} className="text-xs font-semibold text-teal-700">{tr('Edit', 'تعديل')}</button>
@@ -1317,11 +1321,18 @@ export default function App({ session }) {
     };
     const fields = defs[page];
     const f = { name: user?.name || '', email: user?.email || '', ...profile, ...form };
-    const save = (e) => {
+    const save = async (e) => {
       e.preventDefault();
       if (page === 'Personal Information') {
         if (!f.name) return say('Enter your name.');
-        setUser({ ...user, name: f.name });
+        // الاسم بيتحفظ على الحساب نفسه، مش على الجهاز بس، عشان يفضل بعد الخروج ومن جهاز تاني
+        const nextName = String(f.name).trim();
+        if (nextName !== String(user?.name || '')) {
+          try {
+            const r = await updateName(nextName);
+            setUser({ ...user, name: (r && r.user && r.user.name) || nextName });
+          } catch (err) { return say(err.message); }
+        }
       }
       setProfile({ ...profile, ...Object.fromEntries(fields.filter(([k]) => k !== 'name' && k !== 'email').map(([k]) => [k, f[k] || ''])) });
       say('Saved'); go('profile');
@@ -1453,7 +1464,7 @@ export default function App({ session }) {
   }
 
   if (screen === 'profile') {
-    const allItems = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Weekly summary', 'weekly'], ['Health library', 'library'], ['Health Goals', 'info'], ['شات', 'messages'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
+    const allItems = [['Personal Information', 'info'], ['Medical History', 'history'], ['Emergency Contacts', 'sos'], ['Doctor communication', 'doctor'], ['Doctor access', 'doctorAccess'], ['Activity log', 'activity'], ['Password & recovery', 'security'], ['Import from a device', 'import'], ['Admin dashboard', 'admin'], ['Family health profiles', 'family'], ['Vaccination records', 'vaccines'], ['Lifestyle tracker', 'lifestyle'], ['Medical documents', 'documents'], ['Health trends', 'trends'], ['Weekly summary', 'weekly'], ['Health library', 'library'], ['Health Goals', 'info'], ['Chat', 'messages'], ['Settings', 'info'], ['Help & Support', 'info'], ['About CareMate', 'info']];
     // لوحة الإدارة بتظهر للمسؤول بس؛ الشاشة نفسها والسيرفر بيرفضوا غير المسؤول
     const items = isAdmin ? allItems : allItems.filter(([, to]) => to !== 'admin');
     body = (
@@ -1467,7 +1478,7 @@ export default function App({ session }) {
         </div>
         <div className="mx-5 mt-4 rounded-2xl bg-white shadow-sm divide-y divide-slate-100">
           {items.map(([t, to]) => (
-            <button key={t} onClick={() => { if (to === 'info') setPage(t); go(to); }} className="w-full flex justify-between items-center px-4 py-3.5 text-start text-slate-700">{t === 'شات' ? `${t}${unread ? ` (${unread})` : ''}` : tr(t)}<ChevronRight className="w-4 h-4 text-slate-400" /></button>
+            <button key={t} onClick={() => { if (to === 'info') setPage(t); go(to); }} className="w-full flex justify-between items-center px-4 py-3.5 text-start text-slate-700">{t === 'Chat' ? `${tr('Chat')}${unread ? ` (${unread})` : ''}` : tr(t)}<ChevronRight className="w-4 h-4 text-slate-400" /></button>
           ))}
         </div>
         <div className="px-5 mt-4"><button onClick={signOut} className="w-full rounded-xl border border-red-200 text-red-600 py-3 font-semibold flex items-center justify-center gap-2"><LogOut className="w-5 h-5" /> {tr("Log out")}</button></div>
