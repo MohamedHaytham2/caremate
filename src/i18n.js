@@ -8,6 +8,7 @@ const AR = {
   "readings": "قراءات",
   "Weekly summary": "ملخص الأسبوع",
  "Chat": "شات",
+ "document": "مستند",
 
  "Doctor communication": "التواصل مع الدكتور",
  "Doctor access": "وصول الدكتور",

@@ -64,7 +64,7 @@ export default function Documents({ list = [], setList, onBack, say }) {
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="flex items-center gap-2 font-semibold text-slate-800"><FolderOpen className="w-4 h-4 text-teal-600" /> {tr('One place for your papers', 'مكان واحد لورقك')}</p>
           <p className="mt-1 text-sm text-slate-600">{tr('Prescriptions, lab results, scans, operation and discharge reports and referral letters. They are saved in your account, so they come back on any device.', 'روشتات وتحاليل وأشعة وتقارير عمليات وخروج وخطابات إحالة. بتتحفظ في حسابك، فبترجع على أي جهاز.')}</p>
-          <p className="mt-1 text-xs text-slate-400">{list.length} {tr('documents', 'مستند')}</p>
+          <p className="mt-1 text-xs text-slate-400">{list.length} {tr(list.length === 1 ? 'document' : 'documents', 'مستند')}</p>
         </div>
 
         <button onClick={() => setShowForm(!showForm)} className={`w-full rounded-xl py-3 font-semibold flex items-center justify-center gap-2 ${TEAL}`}>

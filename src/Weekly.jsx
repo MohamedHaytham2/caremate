@@ -47,7 +47,9 @@ export default function Weekly({ meds = [], bp = [], sugar = [], symptoms = [], 
   else lines.push(tr(`You took ${taken} of ${scheduled} doses. That is the one to fix this week.`, `خدت ${taken} من ${scheduled} جرعة. ده أهم حاجة تظبطها الأسبوع الجاي.`));
   if (bpAvg !== null) lines.push(bpGoal && bpAvg > bpGoal ? tr(`Your average pressure was ${bpAvg}, above the ${bpGoal} you set.`, `متوسط ضغطك ${bpAvg}، أعلى من الهدف اللي حددته (${bpGoal}).`) : tr(`Your average pressure was ${bpAvg}.`, `متوسط ضغطك ${bpAvg}.`));
   if (sugarAvg !== null) lines.push(sugarGoal && sugarAvg > sugarGoal ? tr(`Your average sugar was ${sugarAvg}, above the ${sugarGoal} you set.`, `متوسط سكرك ${sugarAvg}، أعلى من الهدف اللي حددته (${sugarGoal}).`) : tr(`Your average sugar was ${sugarAvg}.`, `متوسط سكرك ${sugarAvg}.`));
-  lines.push(syms.length ? tr(`${syms.length} symptoms logged this week.`, `سجلت ${syms.length} عرض الأسبوع ده.`) : tr('No symptoms logged this week.', 'مفيش أعراض مسجلة الأسبوع ده.'));
+  lines.push(syms.length === 0 ? tr('No symptoms logged this week.', 'مفيش أعراض مسجلة الأسبوع ده.')
+    : syms.length === 1 ? tr('1 symptom logged this week.', 'سجلت عرض واحد الأسبوع ده.')
+    : tr(`${syms.length} symptoms logged this week.`, `سجلت ${syms.length} عرض الأسبوع ده.`));
 
   const save = () => {
     if (!setWeeklies) return;
