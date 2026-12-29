@@ -113,6 +113,35 @@ export async function hydrate(user) {
   return 'empty';
 }
 
+// تصحيح لمرة واحدة: القراءات القديمة اتخزنت بتوقيت UTC (بآخر Z)، فكانت بتظهر
+// بساعتين فرق في الرحلة اليومية، والقراءة بعد نص الليل كانت بتتحسب على اليوم اللي قبله.
+// بنحوّلها لتوقيت الجهاز مرة واحدة قبل ما التطبيق يرسم، والتحويل آمن لو اتكرر.
+function localiseReadingTimes() {
+  const KEYS = ['bp', 'sugar', 'temp', 'pulse', 'oxygen', 'resp'];
+  const pad = (n) => String(n).padStart(2, '0');
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(PREFIX)) continue;
+      const name = key.slice(PREFIX.length).split(':').pop();
+      if (!KEYS.includes(name)) continue;
+      let list;
+      try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch { continue; }
+      if (!Array.isArray(list)) continue;
+      let changed = false;
+      const next = list.map((x) => {
+        if (!x || typeof x !== 'object') return x;
+        const at = String(x.at || '');
+        if (!at.endsWith('Z')) return x;
+        const d = new Date(at);
+        if (Number.isNaN(d.getTime())) return x;
+        changed = true;
+        return { ...x, at: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` };
+      });
+      if (changed) { try { localStorage.setItem(key, JSON.stringify(next)); } catch {} }
+    }
+  } catch {}
+}
+
 // بيتشغل قبل ما التطبيق يرسم، عشان الشاشات تقرا البيانات الصح من أول لحظة
 export async function bootstrap() {
   try {
@@ -121,6 +150,8 @@ export async function bootstrap() {
     let locked = false;
     try { await hydrate(user); } catch {}
     locked = readBlocked;
+    // بعد ما بيانات الحساب تنزل على الجهاز، بنظبط أوقات القراءات القديمة قبل الرسم
+    localiseReadingTimes();
     return { state: 'in', user, locked };
   } catch (e) {
     // خطأ سيرفر مؤقت (أو النت) مش معناه إن الجلسة انتهت: منقفلش على صاحب الحساب
