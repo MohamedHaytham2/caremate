@@ -376,6 +376,18 @@ export async function handleAuth(req, res) {
       await logEvent(full.id, 'auth.reset-email', {});
       return send(res, 200, { user: publicUser(full) });
     }
+    if (action === 'update-name') {
+      const user = await currentUser(req);
+      if (!user) return bad(res, 401, 'auth');
+      const full = await get(`cm:user:${user.id}`);
+      if (!full) return bad(res, 401, 'auth');
+      const name = String(body.name || '').trim();
+      if (!validName(name)) return bad(res, 400, 'invalid_input');
+      full.name = name;
+      await set(`cm:user:${full.id}`, full);
+      await logEvent(full.id, 'auth.name', {});
+      return send(res, 200, { user: publicUser(full) });
+    }
     if (action === 'me') {
       const user = await currentUser(req);
       return user ? send(res, 200, { user }) : bad(res, 401, 'auth');
